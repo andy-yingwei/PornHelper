@@ -6,9 +6,7 @@ import android.os.Parcelable;
 import java.util.Objects;
 
 /**
- * ****************************
  * 描述：演员信息-精简版
- * ****************************
  */
 public class ActorLite implements Parcelable {
 
@@ -156,6 +154,7 @@ public class ActorLite implements Parcelable {
         if (o == null || getClass() != o.getClass()) return false;
         ActorLite actorLite = (ActorLite) o;
         return favorite == actorLite.favorite
+                && Objects.equals(actorId, actorLite.actorId)
                 && Objects.equals(name, actorLite.name)
                 && Objects.equals(avatar, actorLite.avatar)
                 && Objects.equals(videoCount, actorLite.videoCount)
@@ -165,8 +164,14 @@ public class ActorLite implements Parcelable {
                 && Objects.equals(url, actorLite.url);
     }
 
+    @Override
+    public int hashCode() {
+        return Objects.hash(actorId, name, avatar, videoCount, views, rating, rank, favorite, url);
+    }
+
     public boolean isContentSame(ActorLite other) {
         return favorite == other.favorite
+                && Objects.equals(actorId, other.actorId)
                 && Objects.equals(name, other.name)
                 && Objects.equals(avatar, other.avatar)
                 && Objects.equals(videoCount, other.videoCount)
@@ -174,10 +179,5 @@ public class ActorLite implements Parcelable {
                 && Objects.equals(rating, other.rating)
                 && Objects.equals(rank, other.rank)
                 && Objects.equals(url, other.url);
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(name, avatar, videoCount, views, rating, rank, favorite, url);
     }
 }

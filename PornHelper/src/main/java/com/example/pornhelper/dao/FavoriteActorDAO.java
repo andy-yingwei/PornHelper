@@ -22,7 +22,7 @@ import java.util.ArrayList;
  * ======================
  * ① 在 Application（仅 DEBUG 环境）开全局总闸：
  *     public class MyApplication extends Application {
- *         @Overridee
+ *         @Override
  *         public void onCreate() {
  *             super.onCreate();
  *             if (BuildConfig.DEBUG) {
@@ -110,6 +110,16 @@ public class FavoriteActorDAO {
         return enabled && DebugLog.isLogEnabled();
     }
 
+    // ==================== 内部工具 ====================
+
+    /**
+     * 安全 trim，null 返回 null
+     * 原版直接把 null/空白拼进 SQL，where 条件永远不匹配
+     */
+    private static String safeTrim(String s) {
+        return s != null ? s.trim() : null;
+    }
+
     // ==================== 是否存在 ====================
 
     /**
@@ -122,13 +132,18 @@ public class FavoriteActorDAO {
      * - 异常：FavoriteActor数据表  按url判断存在性异常
      */
     public static boolean existsByUrl(String url) {
+        String trimmed = safeTrim(url);
+        if (trimmed == null || trimmed.isEmpty()) {
+            if (isLogEnabled()) debugLog.w("FavoriteActor数据表  按url判断存在性跳过：url为空");
+            return false;
+        }
         try {
-            FavoriteActor a = LitePal.where("url = ?", url).findFirst(FavoriteActor.class);
+            FavoriteActor a = LitePal.where("url = ?", trimmed).findFirst(FavoriteActor.class);
             if (a != null) {
-                if (isLogEnabled()) debugLog.d("FavoriteActor数据表  url存在 url=" + url);
+                if (isLogEnabled()) debugLog.d("FavoriteActor数据表  url存在 url=" + trimmed);
                 return true;
             }
-            if (isLogEnabled()) debugLog.d("FavoriteActor数据表  url不存在 url=" + url);
+            if (isLogEnabled()) debugLog.d("FavoriteActor数据表  url不存在 url=" + trimmed);
             return false;
         } catch (Exception e) {
             if (isLogEnabled()) debugLog.e("FavoriteActor数据表  按url判断存在性异常", e);
@@ -146,13 +161,18 @@ public class FavoriteActorDAO {
      * - 异常：FavoriteActor数据表  按姓名判断存在性异常
      */
     public static boolean existsByName(String name) {
+        String trimmed = safeTrim(name);
+        if (trimmed == null || trimmed.isEmpty()) {
+            if (isLogEnabled()) debugLog.w("FavoriteActor数据表  按姓名判断存在性跳过：name为空");
+            return false;
+        }
         try {
-            FavoriteActor a = LitePal.where("name = ?", name).findFirst(FavoriteActor.class);
+            FavoriteActor a = LitePal.where("name = ?", trimmed).findFirst(FavoriteActor.class);
             if (a != null) {
-                if (isLogEnabled()) debugLog.d("FavoriteActor数据表  姓名存在 name=" + name);
+                if (isLogEnabled()) debugLog.d("FavoriteActor数据表  姓名存在 name=" + trimmed);
                 return true;
             }
-            if (isLogEnabled()) debugLog.d("FavoriteActor数据表  姓名不存在 name=" + name);
+            if (isLogEnabled()) debugLog.d("FavoriteActor数据表  姓名不存在 name=" + trimmed);
             return false;
         } catch (Exception e) {
             if (isLogEnabled()) debugLog.e("FavoriteActor数据表  按姓名判断存在性异常", e);
@@ -194,12 +214,17 @@ public class FavoriteActorDAO {
      * - 异常：FavoriteActor数据表  模糊查询异常
      */
     public static List<FavoriteActor> findByNameLike(String keyword) {
+        String trimmed = safeTrim(keyword);
+        if (trimmed == null || trimmed.isEmpty()) {
+            if (isLogEnabled()) debugLog.w("FavoriteActor数据表  模糊查询跳过：keyword为空");
+            return new ArrayList<>();
+        }
         try {
             List<FavoriteActor> list =
-                    LitePal.where("name like ?", "%" + keyword + "%").find(FavoriteActor.class);
+                    LitePal.where("name like ?", "%" + trimmed + "%").find(FavoriteActor.class);
             if (isLogEnabled()) {
                 debugLog.d("FavoriteActor数据表  模糊查询姓名 命中数量="
-                        + (list != null ? list.size() : 0) + " keyword=" + keyword);
+                        + (list != null ? list.size() : 0) + " keyword=" + trimmed);
             }
             return list != null ? list : new ArrayList<>();
         } catch (Exception e) {
@@ -217,19 +242,25 @@ public class FavoriteActorDAO {
      */
     public static void insertIfNameNotExists(FavoriteActor actor) {
         if (actor == null) return;
-        if (existsByName(actor.getName())) {
+        String name = safeTrim(actor.getName());
+        if (name == null || name.isEmpty()) {
+            if (isLogEnabled()) debugLog.w("FavoriteActor数据表  插入跳过：name为空");
+            return;
+        }
+        if (existsByName(name)) {
             if (isLogEnabled()) {
-                debugLog.d("FavoriteActor数据表  姓名已存在跳过插入 name=" + actor.getName());
+                debugLog.d("FavoriteActor数据表  姓名已存在跳过插入 name=" + name);
             }
             return;
         }
         try {
+            actor.setName(name); // 统一 trim 后的值
             boolean ok = actor.save();
             if (isLogEnabled()) {
                 if (ok) {
-                    debugLog.d("FavoriteActor数据表  插入成功 name=" + actor.getName());
+                    debugLog.d("FavoriteActor数据表  插入成功 name=" + name);
                 } else {
-                    debugLog.e("FavoriteActor数据表  插入失败 name=" + actor.getName(), null);
+                    debugLog.e("FavoriteActor数据表  插入失败 name=" + name, null);
                 }
             }
         } catch (Exception e) {
@@ -279,13 +310,18 @@ public class FavoriteActorDAO {
      * @param name 姓名（精确匹配）
      */
     public static void deleteByName(String name) {
+        String trimmed = safeTrim(name);
+        if (trimmed == null || trimmed.isEmpty()) {
+            if (isLogEnabled()) debugLog.w("FavoriteActor数据表  按姓名删除跳过：name为空");
+            return;
+        }
         try {
-            int rows = LitePal.deleteAll(FavoriteActor.class, "name = ?", name);
+            int rows = LitePal.deleteAll(FavoriteActor.class, "name = ?", trimmed);
             if (isLogEnabled()) {
                 if (rows == 0) {
-                    debugLog.e("FavoriteActor数据表删除失败  未找到name=" + name+"对应记录 " ,null);
+                    debugLog.e("FavoriteActor数据表删除失败  未找到name=" + trimmed + "对应记录 ", null);
                 } else {
-                    debugLog.d("FavoriteActor数据表删除成功  按姓名="+name+"删除成功 行数=" + rows);
+                    debugLog.d("FavoriteActor数据表删除成功  按姓名=" + trimmed + "删除成功 行数=" + rows);
                 }
             }
         } catch (Exception e) {
@@ -306,9 +342,9 @@ public class FavoriteActorDAO {
             int rows = LitePal.deleteAll(FavoriteActor.class, "url = ?", url);
             if (isLogEnabled()) {
                 if (rows == 0) {
-                    debugLog.e("FavoriteActor数据表删除失败  未找到url=" + url+"对应记录 " ,null);
+                    debugLog.e("FavoriteActor数据表删除失败  未找到url=" + url + "对应记录 " ,null);
                 } else {
-                    debugLog.d("FavoriteActor数据表删除成功  按url="+url+"删除成功 行数=" + rows);
+                    debugLog.d("FavoriteActor数据表删除成功  按url=" + url + "删除成功 行数=" + rows);
                 }
             }
             return rows;

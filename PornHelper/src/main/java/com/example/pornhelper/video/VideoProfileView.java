@@ -722,43 +722,67 @@ public class VideoProfileView extends LinearLayout {
     // 收藏
     // ============================================================
     private void onFavoriteClicked() {
-        if (profile == null ) {return;}
-        
+        if (profile == null) {
+            return;
+        }
+
         VideoLite lite = profile.getVideoLite();
+        if (lite == null) {
+            return;
+        }
+
         boolean willFav = !currentFav;
 
         if (enabled) {
-            debugLog.d(getClass().getSimpleName() + " 收藏按钮被点击 title=" + videoTitle
+            debugLog.d(getClass().getSimpleName() + " 收藏按钮被点击 title=" + lite.getTitle()
                     + " currentFav=" + currentFav + " willFav=" + willFav);
+        }
+
+        // title 为空直接拦截，不执行任何数据库操作
+        String title = lite.getTitle();
+        if (title == null || title.trim().isEmpty()) {
+            if (enabled) {
+                debugLog.w(getClass().getSimpleName() + " 收藏拦截：title 为空，不执行操作 willFav=" + willFav);
+            }
+            return;
         }
 
         if (listener != null) {
             listener.onFavoriteClick(profile, willFav);
         }
-        
+
         if (willFav) {
             FavoriteVideo v = new FavoriteVideo();
-            v.setTitle(lite.getTitle());
-            v.setUrl(lite.getUrl());
-            if (lite.getCover() != null && !lite.getCover().isEmpty()){
+            v.setTitle(title.trim());
+
+            String url = lite.getUrl();
+            v.setUrl(url != null ? url.trim() : "");
+
+            String videoId = lite.getVideoId();
+            v.setVideoId(videoId != null ? videoId.trim() : "");
+
+            if (lite.getCover() != null && !lite.getCover().isEmpty()) {
                 v.setCover(lite.getCover());
             }
-            if (lite.getDuration() != null && !lite.getDuration().isEmpty()){
+            if (lite.getDuration() != null && !lite.getDuration().isEmpty()) {
                 v.setDuration(lite.getDuration());
             }
-            if (lite.getViews() != null && !lite.getViews().isEmpty()){
+            if (lite.getViews() != null && !lite.getViews().isEmpty()) {
                 v.setViews(lite.getViews());
             }
-            if (lite.getSource() != null && !lite.getSource().isEmpty()){
+            if (lite.getSource() != null && !lite.getSource().isEmpty()) {
                 v.setSource(lite.getSource());
             }
-            if (lite.getRating() != null && !lite.getRating().isEmpty()){
+            if (lite.getRating() != null && !lite.getRating().isEmpty()) {
                 v.setRating(lite.getRating());
             }
+
             FavoriteVideoDAO.insertIfTitleNotExists(v);
             applyFavoriteStyle(true);
+
         } else {
-            FavoriteVideoDAO.deleteByTitle(videoTitle);
+            // ==================== 取消收藏 ====================
+            FavoriteVideoDAO.deleteByTitle(title.trim());
             applyFavoriteStyle(false);
         }
     }

@@ -61,6 +61,9 @@ dependencies {
     // 可展开/折叠的布局Expandablelayout
     implementation 'com.github.cachapa:ExpandableLayout:2.9.2'
 
+    // 可缩放imageView
+    implementation 'com.github.chrisbanes:PhotoView:2.3.0'
+
 }
 
 afterEvaluate {

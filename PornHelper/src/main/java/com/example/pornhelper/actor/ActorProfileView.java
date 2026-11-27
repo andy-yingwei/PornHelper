@@ -300,19 +300,14 @@ public class ActorProfileView extends LinearLayout {
     // 收藏按钮点击
     // ============================================================
 
-    /**
-     * 收藏按钮点击事件处理。
-     * <p>这是"唯一会改变收藏状态的地方"，流程：</p>
-     * <ol>
-     *   <li>回调给外部（只通知，不写库）</li>
-     *   <li>写 FavoriteActorDAO（插/删）</li>
-     *   <li>刷新 UI 样式</li>
-     * </ol>
-     */
+
+
     private void onFavButtonClicked() {
-        if (profile == null ) return;
+        if (profile == null) return;
 
         ActorLite lite = profile.getActorLite();
+        if (lite == null) return;
+
         boolean willFav = !currentFav;
 
         if (enabled) {
@@ -324,31 +319,51 @@ public class ActorProfileView extends LinearLayout {
         }
 
         if (willFav) {
+            // name 是删除依据（deleteByName），必须非空
+            if (lite.getName() == null || lite.getName().trim().isEmpty()) {
+                if (enabled) {
+                    debugLog.w(getClass().getSimpleName() + " 收藏失败：name 为空");
+                }
+                return;
+            }
+
+            // url 为空时存空字符串，避免存 null
+            String safeUrl = lite.getUrl() != null ? lite.getUrl() : "";
+
             FavoriteActor actor = new FavoriteActor();
-            actor.setName(lite.getName());
-            actor.setUrl(lite.getUrl());
-            if (lite.getActorId() != null && !lite.getActorId().isEmpty()){
+            actor.setName(lite.getName().trim());
+            actor.setUrl(safeUrl);
+
+            if (lite.getActorId() != null && !lite.getActorId().isEmpty()) {
                 actor.setActorId(lite.getActorId());
             }
-            if (lite.getAvatar() != null && !lite.getAvatar().isEmpty()){
+            if (lite.getAvatar() != null && !lite.getAvatar().isEmpty()) {
                 actor.setAvatar(lite.getAvatar());
             }
-            if (lite.getRank() != null && !lite.getRank().isEmpty()){
+            if (lite.getRank() != null && !lite.getRank().isEmpty()) {
                 actor.setRank(lite.getRank());
             }
-            if (lite.getVideoCount() != null && !lite.getVideoCount().isEmpty()){
+            if (lite.getVideoCount() != null && !lite.getVideoCount().isEmpty()) {
                 actor.setVideoCount(lite.getVideoCount());
             }
-            if (lite.getViews() != null && !lite.getViews().isEmpty()){
+            if (lite.getViews() != null && !lite.getViews().isEmpty()) {
                 actor.setViews(lite.getViews());
             }
-            if (lite.getRating() != null && !lite.getRating().isEmpty()){
+            if (lite.getRating() != null && !lite.getRating().isEmpty()) {
                 actor.setRating(lite.getRating());
             }
-            FavoriteActorDAO.insertIfNameNotExists(actor); // 添加记录
+
+            FavoriteActorDAO.insertIfNameNotExists(actor);
             applyFavStyle(true, true);
         } else {
-            FavoriteActorDAO.deleteByName(lite.getName()); // 删除记录
+            // 取消收藏：name 为空时无法定位记录，直接跳过
+            if (lite.getName() == null || lite.getName().trim().isEmpty()) {
+                if (enabled) {
+                    debugLog.w(getClass().getSimpleName() + " 取消收藏失败：name 为空");
+                }
+                return;
+            }
+            FavoriteActorDAO.deleteByName(lite.getName().trim());
             applyFavStyle(false, false);
         }
     }

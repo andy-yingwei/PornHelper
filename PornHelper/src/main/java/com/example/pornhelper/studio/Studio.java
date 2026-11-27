@@ -8,11 +8,7 @@ import androidx.annotation.NonNull;
 import java.util.Objects;
 
 /**
- * ****************************
  * 描述：片商信息表-精简版
- * 架构对齐：ActorLite / VideoLite
- * 约定：favorite 字段位于 url 之前
- * ****************************
  */
 public class Studio implements Parcelable {
 
@@ -190,8 +186,8 @@ public class Studio implements Parcelable {
                 + "', videoCount='" + videoCount
                 + "', rating='" + rating
                 + "', rank='" + rank
-                + ", favorite=" + favorite
-                + "', url='" + url + "'}";
+                + "', favorite=" + favorite
+                + ", url='" + url + "'}";
     }
 
     // ==================== equals / hashCode ====================
@@ -226,10 +222,6 @@ public class Studio implements Parcelable {
 
     // ==================== DiffUtil 辅助方法 ====================
 
-    /**
-     * 用于 RecyclerView DiffUtil
-     * 判断内容是否相同（不包含 ID / URL 等标识字段）
-     */
     public boolean isContentSame(@NonNull Studio other) {
         return Objects.equals(studioId, other.studioId)
                 && Objects.equals(name, other.name)
@@ -237,6 +229,7 @@ public class Studio implements Parcelable {
                 && Objects.equals(videoCount, other.videoCount)
                 && Objects.equals(rating, other.rating)
                 && Objects.equals(rank, other.rank)
-                && favorite == other.favorite;
+                && favorite == other.favorite
+                && Objects.equals(url, other.url);
     }
 }

@@ -71,27 +71,27 @@ public class Test1Activity extends AppCompatActivity{
                 .build()
         );
         List<Cast> castList = new ArrayList<>();
-        castList.add(new Cast("","波多野结衣",null,""));
-        castList.add(new Cast("","空天川",null,""));
+        castList.add(new Cast("","波多野结衣",COVER,""));
+        castList.add(new Cast("","空天川",COVER,""));
 
         List<Tag> tagList = new ArrayList<>();
-        tagList.add(new Tag("", "美丽", "",""));
-        tagList.add(new Tag("", "丰满", "",""));
-        tagList.add(new Tag("", "长腿", "",""));
-        tagList.add(new Tag("", "汽车痴汉", "",""));
+        tagList.add(new Tag("", "美丽", "美丽","",""));
+        tagList.add(new Tag("", "丰满", "美丽","",""));
+        tagList.add(new Tag("", "长腿", "美丽","",""));
+        tagList.add(new Tag("", "汽车痴汉", "美丽","",""));
 
         List<PlaySource> playSourceList = new ArrayList<>();
-        playSourceList.add(new PlaySource("420p","",false,""));
-        playSourceList.add(new PlaySource("720p","",false,""));
-        playSourceList.add(new PlaySource("1020p","",false,""));
-        playSourceList.add(new PlaySource("10800p","",true,""));
+        playSourceList.add(new PlaySource("",null,"420p","",true,""));
+        playSourceList.add(new PlaySource("",null,"720p","",true,""));
+        playSourceList.add(new PlaySource("",null,"1020p","",true,""));
+        playSourceList.add(new PlaySource("",null,"1080p","",true,""));
 
         List<Magnet> magnetList = new ArrayList<>();
-        magnetList.add(new Magnet("我的姐姐真好", "大小：1.5G", "下载：20次", ""));
-        magnetList.add(new Magnet("我的姐姐真好", "大小：4.5G", "下载：28次", ""));
+        magnetList.add(new Magnet("","我的姐姐真好", "大小：1.5G", "下载：20次", ""));
+        magnetList.add(new Magnet("","我的姐姐真好", "大小：4.5G", "下载：28次", ""));
 
 
-        videoProfileView.setCastSpan(2);
+        videoProfileView.setCastSpan(3);
         // 外部完全控制 CastConfig
         CastConfig castConfig = new CastConfig.Builder()
                 .avatarSize(48)                    // 大头像

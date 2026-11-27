@@ -6,11 +6,12 @@ import android.os.Parcelable;
 import java.util.Objects;
 
 /**
- * ****************************
  * 描述：磁力链接信息
- * ****************************
  */
 public class Magnet implements Parcelable {
+
+    /** 磁力ID */
+    private String magnetId;
 
     /** 标题 */
     private String title;
@@ -33,7 +34,8 @@ public class Magnet implements Parcelable {
      * 有参构造
      * ⚠️ 参数顺序严格与字段定义一致
      */
-    public Magnet(String title, String fileSize, String downloads, String url) {
+    public Magnet(String magnetId, String title, String fileSize, String downloads, String url) {
+        this.magnetId = magnetId;
         this.title = title;
         this.fileSize = fileSize;
         this.downloads = downloads;
@@ -44,6 +46,7 @@ public class Magnet implements Parcelable {
 
     /** 从 Parcel 中读取数据 */
     protected Magnet(Parcel in) {
+        magnetId = in.readString();
         title = in.readString();
         fileSize = in.readString();
         downloads = in.readString();
@@ -70,6 +73,7 @@ public class Magnet implements Parcelable {
 
     @Override
     public void writeToParcel(Parcel dest, int flags) {
+        dest.writeString(magnetId);
         dest.writeString(title);
         dest.writeString(fileSize);
         dest.writeString(downloads);
@@ -77,6 +81,14 @@ public class Magnet implements Parcelable {
     }
 
     // ==================== Getter / Setter ====================
+
+    public String getMagnetId() {
+        return magnetId;
+    }
+
+    public void setMagnetId(String magnetId) {
+        this.magnetId = magnetId;
+    }
 
     public String getTitle() {
         return title;
@@ -113,7 +125,8 @@ public class Magnet implements Parcelable {
     // ==================== 日志 / 对比方法 ====================
 
     public String toLogString() {
-        return "Magnet{title='" + title
+        return "Magnet{magnetId='" + magnetId
+                + "', title='" + title
                 + "', fileSize='" + fileSize
                 + "', downloads='" + downloads
                 + "', url='" + url + "'}";
@@ -124,7 +137,8 @@ public class Magnet implements Parcelable {
      */
     public boolean isContentSame(Magnet other) {
         if (other == null) return false;
-        return Objects.equals(title, other.title)
+        return Objects.equals(magnetId, other.magnetId)
+                && Objects.equals(title, other.title)
                 && Objects.equals(fileSize, other.fileSize)
                 && Objects.equals(downloads, other.downloads)
                 && Objects.equals(url, other.url);
@@ -137,7 +151,8 @@ public class Magnet implements Parcelable {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         Magnet magnet = (Magnet) o;
-        return Objects.equals(title, magnet.title)
+        return Objects.equals(magnetId, magnet.magnetId)
+                && Objects.equals(title, magnet.title)
                 && Objects.equals(fileSize, magnet.fileSize)
                 && Objects.equals(downloads, magnet.downloads)
                 && Objects.equals(url, magnet.url);
@@ -145,7 +160,7 @@ public class Magnet implements Parcelable {
 
     @Override
     public int hashCode() {
-        return Objects.hash(title, fileSize, downloads, url);
+        return Objects.hash(magnetId, title, fileSize, downloads, url);
     }
 
 }

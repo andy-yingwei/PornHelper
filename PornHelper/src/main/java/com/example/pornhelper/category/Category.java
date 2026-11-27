@@ -8,13 +8,14 @@ import androidx.annotation.NonNull;
 import java.util.Objects;
 
 /**
- * ****************************
  * 描述：分类信息
- * ****************************
  */
 public class Category implements Parcelable {
 
     // ==================== 字段定义 ====================
+
+    /** 分类ID */
+    private String categoryId;
 
     /** 分类标题 */
     private String title;
@@ -40,7 +41,8 @@ public class Category implements Parcelable {
     /**
      * 全参构造
      */
-    public Category(String title, String cover, String videoCount, String rating, String url) {
+    public Category(String categoryId, String title, String cover, String videoCount, String rating, String url) {
+        this.categoryId = categoryId;
         this.title = title;
         this.cover = cover;
         this.videoCount = videoCount;
@@ -52,9 +54,10 @@ public class Category implements Parcelable {
 
     /**
      * 从 Parcel 中读取数据
-     * 顺序：title → cover → videoCount → rating → url
+     * 顺序：categoryId → title → cover → videoCount → rating → url
      */
     protected Category(Parcel in) {
+        categoryId = in.readString();
         title = in.readString();
         cover = in.readString();
         videoCount = in.readString();
@@ -82,10 +85,11 @@ public class Category implements Parcelable {
 
     /**
      * 写入 Parcel
-     * 顺序：title → cover → videoCount → rating → url
+     * 顺序：categoryId → title → cover → videoCount → rating → url
      */
     @Override
     public void writeToParcel(Parcel dest, int flags) {
+        dest.writeString(categoryId);
         dest.writeString(title);
         dest.writeString(cover);
         dest.writeString(videoCount);
@@ -94,6 +98,14 @@ public class Category implements Parcelable {
     }
 
     // ==================== Getter / Setter ====================
+
+    public String getCategoryId() {
+        return categoryId;
+    }
+
+    public void setCategoryId(String categoryId) {
+        this.categoryId = categoryId;
+    }
 
     public String getTitle() {
         return title;
@@ -139,7 +151,8 @@ public class Category implements Parcelable {
 
     public String toLogString() {
         return "Category{"
-                + "title='" + title
+                + "categoryId='" + categoryId
+                + "', title='" + title
                 + "', cover='" + cover
                 + "', videoCount='" + videoCount
                 + "', rating='" + rating
@@ -152,7 +165,8 @@ public class Category implements Parcelable {
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof Category that)) return false;
-        return Objects.equals(title, that.title)
+        return Objects.equals(categoryId, that.categoryId)
+                && Objects.equals(title, that.title)
                 && Objects.equals(cover, that.cover)
                 && Objects.equals(videoCount, that.videoCount)
                 && Objects.equals(rating, that.rating)
@@ -161,18 +175,21 @@ public class Category implements Parcelable {
 
     @Override
     public int hashCode() {
-        return Objects.hash(title, cover, videoCount, rating, url);
+        return Objects.hash(categoryId, title, cover, videoCount, rating, url);
     }
 
     // ==================== DiffUtil 辅助 ====================
 
     /**
      * 判断内容是否相同（用于 DiffUtil）
-     * 不包含 title / url 等标识字段
+     * 包含 title / url 等标识字段
      */
     public boolean isContentSame(@NonNull Category other) {
-        return Objects.equals(title, other.title)
+        return Objects.equals(categoryId, other.categoryId)
+                && Objects.equals(title, other.title)
                 && Objects.equals(cover, other.cover)
+                && Objects.equals(videoCount, other.videoCount)
+                && Objects.equals(rating, other.rating)
                 && Objects.equals(url, other.url);
     }
 }

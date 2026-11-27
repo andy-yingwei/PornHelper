@@ -12,6 +12,9 @@ import java.util.Objects;
  */
 public class Tag implements Parcelable {
 
+    /** 标签ID */
+    private String tagId;
+
     /** 标签名称-英文 */
     private String englishName;
 
@@ -30,7 +33,8 @@ public class Tag implements Parcelable {
     public Tag() {}
 
     /** 有参构造 */
-    public Tag(String englishName, String chineseName, String videoCount, String url) {
+    public Tag(String tagId, String englishName, String chineseName, String videoCount, String url) {
+        this.tagId = tagId;
         this.englishName = englishName;
         this.chineseName = chineseName;
         this.videoCount = videoCount;
@@ -41,6 +45,7 @@ public class Tag implements Parcelable {
 
     /** 从 Parcel 中读取数据 */
     protected Tag(Parcel in) {
+        tagId = in.readString();
         englishName = in.readString();
         chineseName = in.readString();
         videoCount = in.readString();
@@ -67,6 +72,7 @@ public class Tag implements Parcelable {
 
     @Override
     public void writeToParcel(Parcel dest, int flags) {
+        dest.writeString(tagId);
         dest.writeString(englishName);
         dest.writeString(chineseName);
         dest.writeString(videoCount);
@@ -74,6 +80,14 @@ public class Tag implements Parcelable {
     }
 
     // ==================== Getter / Setter ====================
+
+    public String getTagId() {
+        return tagId;
+    }
+
+    public void setTagId(String tagId) {
+        this.tagId = tagId;
+    }
 
     public String getEnglishName() {
         return englishName;
@@ -110,11 +124,11 @@ public class Tag implements Parcelable {
     // ==================== 日志 / 对比方法 ====================
 
     public String toLogString() {
-        return "Tag{englishName='"
-                + englishName + "', chineseName='"
-                + chineseName + "', videoCount='"
-                + videoCount + "', url='"
-                + url + "'}";
+        return "Tag{tagId='" + tagId
+                + "', englishName='" + englishName
+                + "', chineseName='" + chineseName
+                + "', videoCount='" + videoCount
+                + "', url='" + url + "'}";
     }
 
     /**
@@ -122,7 +136,8 @@ public class Tag implements Parcelable {
      */
     public boolean isContentSame(Tag other) {
         if (other == null) return false;
-        return Objects.equals(englishName, other.englishName)
+        return Objects.equals(tagId, other.tagId)
+                && Objects.equals(englishName, other.englishName)
                 && Objects.equals(chineseName, other.chineseName)
                 && Objects.equals(videoCount, other.videoCount)
                 && Objects.equals(url, other.url);
@@ -135,7 +150,8 @@ public class Tag implements Parcelable {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         Tag tag = (Tag) o;
-        return Objects.equals(englishName, tag.englishName)
+        return Objects.equals(tagId, tag.tagId)
+                && Objects.equals(englishName, tag.englishName)
                 && Objects.equals(chineseName, tag.chineseName)
                 && Objects.equals(videoCount, tag.videoCount)
                 && Objects.equals(url, tag.url);
@@ -143,6 +159,6 @@ public class Tag implements Parcelable {
 
     @Override
     public int hashCode() {
-        return Objects.hash(englishName, chineseName, videoCount, url);
+        return Objects.hash(tagId, englishName, chineseName, videoCount, url);
     }
 }

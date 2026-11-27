@@ -6,14 +6,12 @@ import android.os.Parcelable;
 import java.util.Objects;
 
 /**
- * ****************************
  * 描述：视频参演人员信息
- * ****************************
  */
 public class Cast implements Parcelable {
 
     /** 演员ID */
-    private String id;
+    private String castId;
 
     /** 姓名 */
     private String name;
@@ -30,8 +28,8 @@ public class Cast implements Parcelable {
     public Cast() {}
 
     /** 有参构造 */
-    public Cast(String id, String name, String avatar, String url) {
-        this.id = id;
+    public Cast(String castId, String name, String avatar, String url) {
+        this.castId = castId;
         this.name = name;
         this.avatar = avatar;
         this.url = url;
@@ -41,7 +39,7 @@ public class Cast implements Parcelable {
 
     /** 从 Parcel 中读取数据 */
     protected Cast(Parcel in) {
-        id = in.readString();
+        castId = in.readString();
         name = in.readString();
         avatar = in.readString();
         url = in.readString();
@@ -67,7 +65,7 @@ public class Cast implements Parcelable {
 
     @Override
     public void writeToParcel(Parcel dest, int flags) {
-        dest.writeString(id);
+        dest.writeString(castId);
         dest.writeString(name);
         dest.writeString(avatar);
         dest.writeString(url);
@@ -75,12 +73,12 @@ public class Cast implements Parcelable {
 
     // ==================== Getter / Setter ====================
 
-    public String getId() {
-        return id;
+    public String getCastId() {
+        return castId;
     }
 
-    public void setId(String id) {
-        this.id = id;
+    public void setCastId(String castId) {
+        this.castId = castId;
     }
 
     public String getName() {
@@ -110,7 +108,7 @@ public class Cast implements Parcelable {
     // ==================== 日志 / 对比方法 ====================
 
     public String toLogString() {
-        return "Cast{ id='" + id
+        return "Cast{ castId='" + castId
                 + "', name='" + name
                 + "', avatar='" + avatar
                 + "', url='" + url + "'}";
@@ -118,25 +116,25 @@ public class Cast implements Parcelable {
 
     public boolean isContentSame(Cast other) {
         if (other == null) return false;
-        return Objects.equals(name, other.name)
+        return Objects.equals(castId, other.castId)
+                && Objects.equals(name, other.name)
                 && Objects.equals(avatar, other.avatar)
                 && Objects.equals(url, other.url);
     }
-
-    // ==================== equals / hashCode ====================
 
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         Cast cast = (Cast) o;
-        return Objects.equals(name, cast.name)
+        return Objects.equals(castId, cast.castId)
+                && Objects.equals(name, cast.name)
                 && Objects.equals(avatar, cast.avatar)
                 && Objects.equals(url, cast.url);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(id, name, avatar, url);
+        return Objects.hash(castId, name, avatar, url);
     }
 }

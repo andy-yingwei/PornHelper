@@ -5,9 +5,7 @@ import com.example.pornhelper.video.VideoLite;
 import java.util.List;
 
 /**
- * ****************************
  * 描述：演员信息-详细资料
- * ****************************
  */
 public class ActorProfile {
 

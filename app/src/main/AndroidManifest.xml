@@ -40,13 +40,17 @@
         android:enableOnBackInvokedCallback="true">
 
     <activity
-        android:name="com.example.mypornhelper.Test2Activity"
+        android:name="com.example.mypornhelper.Test5Activity"
         android:exported="true">
         <intent-filter>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
     </activity>
+
+     <activity
+         android:name="com.example.mypornhelper.PortraitImageActivity"
+         android:exported="false" />
 </application>
 
     </manifest>

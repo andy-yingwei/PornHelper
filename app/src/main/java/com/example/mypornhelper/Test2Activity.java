@@ -31,13 +31,13 @@ public class Test2Activity extends AppCompatActivity{
         RecyclerView recyclerView1 = findViewById(R.id.recyclerView1);
         recyclerView1.setLayoutManager(new GridLayoutManager(this, 2, RecyclerView.VERTICAL, false));
         List<Category> categoryList = new ArrayList<>();
-        categoryList.add(new Category("大漂亮1",COVER,"视频：2893部","排名：89",""));
-        categoryList.add(new Category("大漂亮2",COVER,"视频：2893部","排名：89",""));
-        categoryList.add(new Category("大漂亮3",COVER,"视频：2893部","排名：89",""));
-        categoryList.add(new Category("大漂亮4",COVER,"视频：2893部","排名：89",""));
-        categoryList.add(new Category("大漂亮5",COVER,"视频：2893部","排名：89",""));
-        categoryList.add(new Category("大漂亮6",COVER,"视频：2893部","排名：89",""));
-        categoryList.add(new Category("大漂亮7",COVER,"视频：2893部","排名：89",""));
+        categoryList.add(new Category("","大漂亮1",COVER,"视频：2893部","排名：89",""));
+        categoryList.add(new Category("","大漂亮2",COVER,"视频：2893部","排名：89",""));
+        categoryList.add(new Category("","大漂亮3",COVER,"视频：2893部","排名：89",""));
+        categoryList.add(new Category("","大漂亮4",COVER,"视频：2893部","排名：89",""));
+        categoryList.add(new Category("","大漂亮5",COVER,"视频：2893部","排名：89",""));
+        categoryList.add(new Category("","大漂亮6",COVER,"视频：2893部","排名：89",""));
+        categoryList.add(new Category("","大漂亮7",COVER,"视频：2893部","排名：89",""));
         CategoryConfig config = new CategoryConfig.Builder()
                 .backgroundColor(0xFFFFFFFF)
                 .backgroundRadius(8)

@@ -220,6 +220,7 @@ public class VideoLite implements Parcelable {
                 && Objects.equals(favorites, other.favorites)
                 && Objects.equals(rating, other.rating)
                 && Objects.equals(source, other.source)
-                && Objects.equals(releaseDate, other.releaseDate);
+                && Objects.equals(releaseDate, other.releaseDate)
+                && Objects.equals(url, other.url);
     }
 }
