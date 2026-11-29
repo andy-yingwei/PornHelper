@@ -75,10 +75,10 @@ public class Test1Activity extends AppCompatActivity{
         castList.add(new Cast("","空天川",COVER,""));
 
         List<Tag> tagList = new ArrayList<>();
-        tagList.add(new Tag("", "美丽", "美丽",""));
-        tagList.add(new Tag("", "丰满", "美丽",""));
-        tagList.add(new Tag("", "长腿", "美丽",""));
-        tagList.add(new Tag("", "汽车痴汉", "美丽",""));
+        tagList.add(new Tag("", "美丽", "美丽","",""));
+        tagList.add(new Tag("", "丰满", "美丽","",""));
+        tagList.add(new Tag("", "长腿", "美丽","",""));
+        tagList.add(new Tag("", "汽车痴汉", "美丽","",""));
 
         List<PlaySource> playSourceList = new ArrayList<>();
         playSourceList.add(new PlaySource("",null,"420p","",true,""));
