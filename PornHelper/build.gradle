@@ -28,7 +28,7 @@ android {
     publishing {
         singleVariant("release") {
             withSourcesJar()
-            withJavadocJar()
+            //withJavadocJar()
         }
     }
 }
@@ -45,19 +45,17 @@ dependencies {
     implementation 'org.litepal.guolindev:core:3.2.3'
 
     // recyclerview
-    implementation "androidx.recyclerview:recyclerview:1.4.0"
+    implementation "androidx.recyclerview:recyclerview:1.4.0"   // ListAdapter / DiffUtil，或现有版本
     implementation "androidx.recyclerview:recyclerview-selection:1.2.0"// 选中态控制（触摸/鼠标）按需引入
 
     // ---------- AndroidX UI / 生命周期 ----------
     implementation "androidx.viewpager2:viewpager2:1.0.0"          // 或项目现有版本
-    implementation "androidx.recyclerview:recyclerview:1.4.0"      // ListAdapter / DiffUtil，或现有版本
-    implementation "androidx.recyclerview:recyclerview-selection:1.2.0"// 选中态控制（触摸/鼠标）按需引入
     implementation "androidx.lifecycle:lifecycle-common:2.6.2"     // Lifecycle / LifecycleOwner / LifecycleEventObserver
     implementation "androidx.lifecycle:lifecycle-runtime:2.6.2"    // ViewTreeLifecycleOwner（2.3.0+ 才有 get(View)）
     implementation "androidx.annotation:annotation:1.6.0"          // 通常已由上面传递，显式写更稳
 
     // ---------- Material ----------
-    implementation "com.google.android.material:material:1.10.0"   // adapter_short_video.xml 的 ChipGroup 及其 app:chipSpacing* 属性
+    implementation "com.google.android.material:material:1.10.0"
 
 
     // Glide用于加载图片
@@ -96,7 +94,7 @@ afterEvaluate {
 
                 groupId = 'com.github.andy-yingwei'
                 artifactId = 'PornHelper'
-                version = 'v1.0.0'
+                version = 'v1.1.15'
             }
         }
     }
