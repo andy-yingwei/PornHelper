@@ -18,13 +18,6 @@ import androidx.appcompat.widget.AppCompatImageButton;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.bumptech.glide.Glide;
-import com.bumptech.glide.load.resource.bitmap.CenterCrop;
-import com.bumptech.glide.load.resource.bitmap.RoundedCorners;
-import com.bumptech.glide.request.RequestOptions;
-import com.example.glidehelper.AesOption;
-import com.example.glidehelper.ImageLoader;
-import com.example.glidehelper.LoadOption;
 import com.example.pornhelper.R;
 import com.example.pornhelper.cast.Cast;
 import com.example.pornhelper.cast.CastAdapter;
@@ -34,6 +27,7 @@ import com.example.pornhelper.playSource.PlaySourceAdapter;
 import com.example.pornhelper.tag.TagAdapter;
 import com.example.pornhelper.dao.FavoriteVideoDAO;
 import com.example.pornhelper.helper.DebugLog;
+import com.example.pornhelper.helper.TripleImageLoader;
 import com.example.pornhelper.magnet.Magnet;
 import com.example.pornhelper.playSource.PlaySource;
 import com.example.pornhelper.tag.Tag;
@@ -50,64 +44,32 @@ import java.util.Map;
  * Video 详情页自定义控件，负责展示视频封面、标题、简介、
  * 演职员、标签、播放源、磁力列表，以及收藏/下载交互。
  *
- * <p><b>合并来源：</b></p>
- * <ul>
- *   <li>{@code VideoProfileCoverView} — 普通封面加载</li>
- *   <li>{@code VideoProfileCoverAesView} — AES 解密封面加载</li>
- *   <li>{@code VideoProfileCoverCookieHeaderView} — Cookie/Header 鉴权封面加载</li>
- * </ul>
- *
  * <p><b>布局文件：</b>{@code res/layout/view_video_profile.xml}</p>
  *
- * <p><b>封面加载策略（优先级从高到低）：</b></p>
+ * <p><b>封面加载策略（优先级从高到低，统一交给 TripleImageLoader）：</b></p>
  * <ol>
  *   <li>AES 解密：通过 {@link #setAesKeyIv(String, String)} 设置 key/iv</li>
  *   <li>Cookie/Header 鉴权：通过 {@link #setCookiesHeaders(Map, Map)} 设置</li>
- *   <li>普通加载：不设置上述参数时走普通 Glide 加载</li>
+ *   <li>普通加载：不设置上述参数时走普通加载</li>
  * </ol>
  *
- * <p><b>演员头像加载：</b>使用 {@link CastAdapter}（三合一融合），
- * 鉴权参数通过 setter 注入，与封面加载策略完全对齐。</p>
+ * <p><b>演员头像加载：</b>使用 {@link CastAdapter}，鉴权参数通过 setter 注入。</p>
  *
  * <p><b>状态规则：</b></p>
  * <ul>
- *   <li><b>收藏状态：</b>
- *     <ul>
- *       <li>内存状态 {@code currentFav} 由 {@link #applyFavoriteStyle(boolean)} 维护</li>
- *       <li>{@link #bindData()} 从 {@code VideoLite.isFavorite()} 初始化收藏状态</li>
- *       <li>{@link #onFavoriteClicked()} 通过 DAO 持久化 + 调用 {@code applyFavoriteStyle()} 更新 UI</li>
- *       <li>选中态使用 {@code favoriteIconColor} 原色，未选中态使用 70% 透明度的同色值</li>
- *     </ul>
- *   </li>
- *   <li><b>简介展开/折叠：</b>有内容才显示箭头，使用高度动画（{@link #toggleBiography()}）</li>
- *   <li><b>下载列表：</b>点击下载按钮展开/折叠磁力列表（GONE/VISIBLE 切换，无独立动画）</li>
- *   <li><b>Config（{@link VideoProfileConfig}）：</b>
- *     <ul>
- *       <li>只负责 UI 外观（颜色 / 尺寸 / 图标 / 圆角等）</li>
- *       <li>{@link #setConfig(VideoProfileConfig)} 只刷新外观，不刷新任何业务状态（收藏、展开等）</li>
- *       <li>不包含任何网络鉴权参数</li>
- *     </ul>
- *   </li>
- *   <li><b>网络鉴权参数（AES / Cookies / Headers）：</b>通过 setter 注入，与 Config 完全解耦</li>
- * </ul>
- *
- * <p><b>数据入口：</b></p>
- * <ul>
- *   <li>{@link #setData(VideoProfile)} — 绑定数据并刷新全部 UI；传入 {@code null} 时清空所有内容</li>
- *   <li>{@link #setConfig(VideoProfileConfig)} — 仅刷新纯外观配置，不影响业务状态</li>
- * </ul>
- *
- * <p><b>子列表配置：</b></p>
- * <ul>
- *   <li>Cast / Tag / PlaySource / Magnet 均支持外部传入 Adapter 或自动创建兜底 Adapter</li>
- *   <li>各列表列数可通过 {@code setXxxSpan(int)} 动态调整</li>
+ *   <li>收藏状态 {@code currentFav} 由 {@link #applyFavoriteStyle(boolean)} 维护，
+ *       {@link #bindData()} 从 {@code VideoLite.isFavorite()} 初始化，
+ *       {@link #onFavoriteClicked()} 通过 DAO 持久化后更新 UI</li>
+ *   <li>简介展开/折叠：有内容才显示箭头，使用高度动画</li>
+ *   <li>下载列表：点击下载按钮展开/折叠磁力列表</li>
+ *   <li>{@link #setConfig(VideoProfileConfig)} 只刷新外观，不刷新业务状态</li>
+ *   <li>网络鉴权参数通过 setter 注入，与 Config 完全解耦</li>
  * </ul>
  *
  * <p><b>完整示例：</b></p>
  * <pre>
  * VideoProfileView profileView = new VideoProfileView(context);
  *
- * // 1. 设置外观配置
  * profileView.setConfig(
  *     new VideoProfileConfig.Builder()
  *         .copyFrom(VideoProfileConfig.defaultConfig(context))
@@ -116,17 +78,14 @@ import java.util.Map;
  *         .build()
  * );
  *
- * // 2. 设置鉴权参数（可选，按需选择一种）
  * // profileView.setAesKeyIv("key", "iv");
  * // profileView.setCookiesHeaders(cookies, headers);
  *
- * // 3. 设置外部 Adapter（推荐）
  * profileView.setCastAdapter(castAdapter);
  * profileView.setTagAdapter(tagAdapter);
  * profileView.setPlaySourceAdapter(playSourceAdapter);
  * profileView.setMagnetAdapter(magnetAdapter);
  *
- * // 4. 设置事件监听
  * profileView.setListener(new VideoProfileView.VideoProfileListener() {
  *     {@literal @}Override
  *     public void onCastClick(Cast cast, int pos) { }
@@ -142,43 +101,44 @@ import java.util.Map;
  *     public void onDownloadClick(VideoProfile p, boolean willShow) { }
  * });
  *
- * // 5. 绑定数据
  * profileView.setData(videoProfile);
  * </pre>
- *
- * @see VideoProfileConfig
- * @see VideoProfile
- * @see VideoLite
- * @see CastAdapter
- * @see CastConfig
- * @see VideoProfileListener
  */
 public class VideoProfileView extends LinearLayout {
 
     // ============================================================
     // 日志
     // ============================================================
-    private final String DEFAULT_TAG = "VideoProfileView";
+    private static final String DEFAULT_TAG = "VideoProfileView";
     private DebugLog debugLog = new DebugLog(DEFAULT_TAG);
     private boolean enabled = false;
 
     public void enableLog(String tag) {
         this.enabled = true;
-        debugLog = new DebugLog((tag != null && !tag.trim().isEmpty()) ? tag : DEFAULT_TAG);
-        FavoriteVideoDAO.enableLog(tag);
-        if (castAdapter != null) CastAdapter.enableLog(tag);
-        if (tagAdapter != null) TagAdapter.enableLog(tag);
-        if (playSourceAdapter != null) PlaySourceAdapter.enableLog(tag);
-        if (magnetAdapter != null) MagnetAdapter.enableLog(tag);
+        // 全局总闸：DebugLog.d/w/e 内部先判 logEnabled，不开则本类
+        // 及转发给 5 个子组件的日志全部静默
+        DebugLog.enableLog();
+        String realTag = (tag != null && !tag.trim().isEmpty()) ? tag : DEFAULT_TAG;
+        debugLog = new DebugLog(realTag);
+        coverLoader.enableLog(realTag);
+        FavoriteVideoDAO.enableLog(realTag);
+        if (castAdapter != null) CastAdapter.enableLog(realTag);
+        if (tagAdapter != null) TagAdapter.enableLog(realTag);
+        if (playSourceAdapter != null) PlaySourceAdapter.enableLog(realTag);
+        if (magnetAdapter != null) MagnetAdapter.enableLog(realTag);
     }
 
     public void disableLog() {
         this.enabled = false;
+        // 公共类 logD/W/E 先判 logEnabled，关掉后不会再转发到 callback
+        coverLoader.disableLog();
+        // DAO 是 static 文件级开关，enableLog 转发过就在这里对称关掉
+        FavoriteVideoDAO.disableLog();
     }
 
     // ============================================================
     // 业务参数（不在 Config 中，通过 setter 注入，默认全 null）
-    // 完全对齐 ActorProfileView 的 aesKey/aesIv/cookies/headers 模式
+    // [保留] 除封面判定外，还要透传给 setCastAdapter / ensureAdapters
     // ============================================================
     private String aesKey;
     private String aesIv;
@@ -190,10 +150,11 @@ public class VideoProfileView extends LinearLayout {
         this.aesIv = iv;
         this.cookies = null;
         this.headers = null;
-        // 同步给 CastAdapter
+        coverLoader.setAesKeyIv(key, iv);
         if (castAdapter != null) {
             castAdapter.setAesKeyIv(key, iv);
         }
+        reloadCover();
     }
 
     public void setCookiesHeaders(Map<String, String> cookies, Map<String, String> headers) {
@@ -201,10 +162,11 @@ public class VideoProfileView extends LinearLayout {
         this.headers = headers;
         this.aesKey = null;
         this.aesIv = null;
-        // 同步给 CastAdapter
+        coverLoader.setCookiesHeaders(cookies, headers);
         if (castAdapter != null) {
             castAdapter.setCookiesHeaders(cookies, headers);
         }
+        reloadCover();
     }
 
     public void clearAuthParams() {
@@ -212,10 +174,42 @@ public class VideoProfileView extends LinearLayout {
         this.aesIv = null;
         this.cookies = null;
         this.headers = null;
-        // 同步给 CastAdapter
+        coverLoader.clearAuthParams();
         if (castAdapter != null) {
             castAdapter.clearAuthParams();
         }
+        reloadCover();
+    }
+
+    // ============================================================
+    // 三路加载器
+    // ============================================================
+    private final TripleImageLoader coverLoader = new TripleImageLoader();
+    /** 已同步给 coverLoader 的 cfg 引用，避免每次 applyConfig 重建 Config。 */
+    private VideoProfileConfig loaderConfigApplied;
+
+    /** 简介展开/折叠的高度动画；setData(null) / setArrowExpanded 需要能取消它。 */
+    private android.animation.ValueAnimator heightAnimator;
+
+    /** 运行时切换鉴权 / Config 后重新加载封面，否则 UI 不会变。 */
+    private void reloadCover() {
+        coverLoader.load(getContext(), coverView,
+                profile != null && profile.getVideoLite() != null
+                        ? profile.getVideoLite().getCover() : null);
+    }
+
+    /** VideoProfileConfig → 公共加载器的轻量 Config；不含业务类依赖。 */
+    private TripleImageLoader.Config buildLoaderConfig() {
+        return new TripleImageLoader.Config()
+                .placeholder(cfg.coverPlaceholder)
+                .error(cfg.coverError)
+                .roundRadiusDp(cfg.coverRadius)
+                // 封面尺寸由 applyConfig() 统一设 MATCH_PARENT + 高度，这里留 0
+                .overrideHeightDp(0)
+                // 详情页：url 为空时保留 VISIBLE + 占位图，与原 loadCover 一致
+                .hideViewWhenUrlEmpty(false)
+                .skipMemoryCache(cfg.skipMemoryCache)
+                .diskCacheStrategy(cfg.diskCacheStrategy);
     }
 
     // ============================================================
@@ -232,8 +226,6 @@ public class VideoProfileView extends LinearLayout {
     private boolean downloadGroupOpen = false;
 
     private VideoProfileListener listener;
-
-    private String videoTitle;
 
     // ============================================================
     // 子 Adapter
@@ -284,7 +276,6 @@ public class VideoProfileView extends LinearLayout {
     public VideoProfileView(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
         this.cfg = VideoProfileConfig.defaultConfig(context);
-        this.debugLog = new DebugLog(DEFAULT_TAG);
         initView();
         applyConfig();
         applyAllLayout();
@@ -324,6 +315,14 @@ public class VideoProfileView extends LinearLayout {
         titleView.setHorizontallyScrolling(true);
         titleView.setSelected(true);
 
+        // callback 只挂一次：匿名类读的是实例字段 debugLog，换 tag 自动跟随；
+        // 未开日志时公共类 logEnabled=false，不会有任何输出。
+        coverLoader.setLogCallback(new TripleImageLoader.LogCallback() {
+            @Override public void d(String msg) { debugLog.d(msg); }
+            @Override public void w(String msg) { debugLog.w(msg); }
+            @Override public void e(String msg, Throwable t) { debugLog.e(msg, t); }
+        });
+
         arrowImageView.setOnClickListener(v -> toggleBiography());
         favoriteButton.setOnClickListener(v -> onFavoriteClicked());
         downloadButton.setOnClickListener(v -> onDownloadClicked());
@@ -336,6 +335,7 @@ public class VideoProfileView extends LinearLayout {
         this.cfg = c == null ? VideoProfileConfig.defaultConfig(getContext()) : c;
         applyConfig();
         syncArrow();
+        reloadCover();
         return this;
     }
 
@@ -352,7 +352,7 @@ public class VideoProfileView extends LinearLayout {
     }
 
     public void setTagSpan(int span) {
-        this.tagSpan = span > 0 ? span : 3;
+        this.tagSpan = span > 0 ? span : 4;
         applyTagLayout();
     }
 
@@ -407,11 +407,12 @@ public class VideoProfileView extends LinearLayout {
     public void setCastAdapter(CastAdapter a) {
         this.castAdapter = a;
         if (castRecyclerView != null) castRecyclerView.setAdapter(a);
-        // 注入时同步鉴权参数
+        // 注入时同步鉴权参数（OR 判定与主封面三路一致）
         if (a != null) {
             if (!TextUtils.isEmpty(aesKey) && !TextUtils.isEmpty(aesIv)) {
                 a.setAesKeyIv(aesKey, aesIv);
-            } else if (cookies != null && headers != null) {
+            } else if ((cookies != null && !cookies.isEmpty())
+                    || (headers != null && !headers.isEmpty())) {
                 a.setCookiesHeaders(cookies, headers);
             }
         }
@@ -444,7 +445,6 @@ public class VideoProfileView extends LinearLayout {
     // ============================================================
     private void ensureAdapters() {
         if (castAdapter == null) {
-            // ✅ 修正：使用 Builder 创建 CastConfig（CastConfig 是 final + private 构造）
             CastConfig castConfig = new CastConfig.Builder()
                     .copyFrom(CastConfig.defaultConfig())
                     .avatarSize(40)
@@ -455,13 +455,13 @@ public class VideoProfileView extends LinearLayout {
                     .strokeWidth(1)
                     .build();
 
-            // 创建 CastAdapter
             castAdapter = new CastAdapter(castConfig);
 
-            // 透传鉴权参数（和封面加载逻辑保持一致）
+            // 透传鉴权参数（OR 判定与主封面三路一致）
             if (!TextUtils.isEmpty(aesKey) && !TextUtils.isEmpty(aesIv)) {
                 castAdapter.setAesKeyIv(aesKey, aesIv);
-            } else if (cookies != null && headers != null) {
+            } else if ((cookies != null && !cookies.isEmpty())
+                    || (headers != null && !headers.isEmpty())) {
                 castAdapter.setCookiesHeaders(cookies, headers);
             }
 
@@ -548,8 +548,19 @@ public class VideoProfileView extends LinearLayout {
         }
 
         if (p == null) {
+            // [必修] 先停掉可能仍在跑的简介高度动画：它的 updateListener
+            // 会继续改写已 GONE 的 lp.height，并把中间 px 值残留下来。
+            cancelHeightAnimation();
+            ViewGroup.LayoutParams bioLp = biographyGroup.getLayoutParams();
+            if (bioLp != null) {
+                bioLp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+            }
+            biographyGroup.requestLayout();
+            bioExpanded = false;
+
             titleView.setText("");
-            coverView.setImageResource(cfg.coverPlaceholder);
+            // clear 旧请求 + 保持 VISIBLE + 占位图（公共类带 0 保护）
+            coverLoader.load(getContext(), coverView, null);
             applyFavoriteStyle(false);
             setGroupVisible(castGroup, false);
             setGroupVisible(tagsGroup, false);
@@ -559,6 +570,7 @@ public class VideoProfileView extends LinearLayout {
             biographyView.setText("");
             biographyGroup.setVisibility(View.GONE);
             arrowImageView.setVisibility(View.GONE);
+            syncArrow();
             return;
         }
 
@@ -571,13 +583,17 @@ public class VideoProfileView extends LinearLayout {
     // 数据绑定
     // ============================================================
     private void bindData() {
-        videoTitle = profile.getVideoLite() != null ? profile.getVideoLite().getTitle() : "";
+        // [冗余] videoTitle 原来是个 private 字段，全文只在赋值后立刻
+        // setText 用到，改成局部变量。
+        String videoTitle = profile.getVideoLite() != null ? profile.getVideoLite().getTitle() : "";
         titleView.setText(videoTitle);
         titleView.setSelected(true);
 
         loadCover(profile.getVideoLite());
 
-        applyFavoriteStyle(profile.getVideoLite().isFavorite());
+        // [必修] 原实现直接 profile.getVideoLite().isFavorite()，
+        // 而上一行 loadCover 明确允许 videoLite == null → 必崩。
+        applyFavoriteStyle(profile.getVideoLite() != null && profile.getVideoLite().isFavorite());
         ensureAdapters();
 
         if (nullOrEmpty(profile.getCastList())) {
@@ -618,104 +634,14 @@ public class VideoProfileView extends LinearLayout {
     }
 
     // ============================================================
-    // 封面加载（三路分支，完全对齐 ActorProfileView.loadAvatar）
+    // 封面加载（三路判定 / 空 url / 异常兜底全在 TripleImageLoader）
     // ============================================================
     private void loadCover(VideoLite videoLite) {
-
-        if (videoLite == null) {
-            if (enabled) {
-                debugLog.w(getClass().getSimpleName() + " 加载封面跳过(VideoLite 为null)");
-            }
-            coverView.setImageResource(cfg.coverPlaceholder);
-            return;
-        }
-
-        String url = videoLite.getCover();
-
-        if (url == null || url.trim().isEmpty()) {
-            if (enabled) {
-                debugLog.w(getClass().getSimpleName() + " 加载封面跳过(url 为null/空) url=" + url);
-            }
-            coverView.setImageResource(cfg.coverPlaceholder);
-            return;
-        }
-
-        // ==================== 三路分支 ====================
-
-        if (!TextUtils.isEmpty(aesKey) && !TextUtils.isEmpty(aesIv)) {
-
-            if (enabled) {debugLog.d(getClass().getSimpleName() + " 封面加载模式: AES");}
-
-            try {
-                ImageLoader imageLoader = ImageLoader.with(getRootView().getContext());
-                AesOption aesOption = AesOption.create(aesKey, aesIv);
-                LoadOption option = new LoadOption()
-                        .forList()
-                        .placeholder(cfg.coverPlaceholder)
-                        .error(cfg.coverError)
-                        .round(cfg.coverRadius);
-                option.skipMemoryCache(cfg.skipMemoryCache);
-                option.diskCacheStrategy(cfg.diskCacheStrategy);
-                imageLoader.loadAesBitmap(url, coverView, option, aesOption);
-            } catch (Exception e) {
-                if (enabled) {
-                    debugLog.e(getClass().getSimpleName() + " AES加载封面错误 url=" + url, e);
-                }
-                coverView.setImageResource(cfg.coverError);
-            }
-
-        } else if ((cookies != null && !cookies.isEmpty()) || (headers != null && !headers.isEmpty())) {
-
-            if (enabled) {debugLog.d(getClass().getSimpleName() + " 封面加载模式: Cookie/Header");}
-
-            try {
-                LoadOption option = new LoadOption()
-                        .forList()
-                        .placeholder(cfg.coverPlaceholder)
-                        .error(cfg.coverError)
-                        .round(cfg.coverRadius);
-                option.skipMemoryCache(cfg.skipMemoryCache);
-                option.diskCacheStrategy(cfg.diskCacheStrategy);
-
-                if (cookies != null && !cookies.isEmpty()) {
-                    option.addCookies(cookies);
-                    if (enabled) debugLog.d("  添加 cookies: " + cookies.size() + " 条");
-                }
-
-                if (headers != null && !headers.isEmpty()) {
-                    option.addHeaders(headers);
-                    if (enabled) debugLog.d("  添加 headers: " + headers.size() + " 条");
-                }
-
-                ImageLoader.with(getRootView().getContext()).load(url, coverView, option);
-            } catch (Exception e) {
-                if (enabled) {
-                    debugLog.e(getClass().getSimpleName() + " Cookie/Header加载封面错误 url=" + url, e);
-                }
-                coverView.setImageResource(cfg.coverError);
-            }
-
-        } else {
-
-            if (enabled) {debugLog.d(getClass().getSimpleName() + " 封面加载模式: 普通");}
-            try {
-                RequestOptions options = new RequestOptions().transform(new CenterCrop());
-                if (cfg.coverRadius > 0) {
-                    options = options.transform(new CenterCrop(), new RoundedCorners(dp(cfg.coverRadius)));
-                }
-                Glide.with(getRootView().getContext())
-                        .load(url)
-                        .apply(options)
-                        .placeholder(cfg.coverPlaceholder)
-                        .error(cfg.coverError)
-                        .skipMemoryCache(cfg.skipMemoryCache)
-                        .diskCacheStrategy(cfg.diskCacheStrategy)
-                        .into(coverView);
-            } catch (Exception e) {
-                if (enabled) {debugLog.e(getClass().getSimpleName() + " 普通加载封面错误 url=" + url, e);}
-                coverView.setImageResource(cfg.coverError);
-            }
-        }
+        // videoLite == null 与 url 为空都交给公共类的空 url 分支：
+        // clear 请求 + 保持 VISIBLE + 占位图（hideViewWhenUrlEmpty=false），
+        // 与原 loadCover 的两处 setImageResource(cfg.coverPlaceholder) 等价。
+        coverLoader.load(getContext(), coverView,
+                videoLite != null ? videoLite.getCover() : null);
     }
 
     // ============================================================
@@ -781,7 +707,6 @@ public class VideoProfileView extends LinearLayout {
             applyFavoriteStyle(true);
 
         } else {
-            // ==================== 取消收藏 ====================
             FavoriteVideoDAO.deleteByTitle(title.trim());
             applyFavoriteStyle(false);
         }
@@ -811,7 +736,7 @@ public class VideoProfileView extends LinearLayout {
     }
 
     // ============================================================
-    // 简介箭头
+    // 简介箭头 / 高度动画
     // ============================================================
     private void toggleBiography() {
         if (arrowImageView.getVisibility() != View.VISIBLE) return;
@@ -829,20 +754,31 @@ public class VideoProfileView extends LinearLayout {
                     + biographyGroup.getPaddingBottom();
             biographyGroup.getLayoutParams().height = 0;
             animateHeight(0, target, () -> {
-                biographyGroup.getLayoutParams().height = target;
+                // [修复] 原来写死 target px，内容变化时不会自适应；
+                // 统一复位 WRAP_CONTENT（与 ActorProfileView 一致）
+                biographyGroup.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
                 biographyGroup.requestLayout();
             });
         } else {
             int start = biographyGroup.getHeight();
             animateHeight(start, 0, () -> {
                 biographyGroup.setVisibility(View.GONE);
-                biographyGroup.getLayoutParams().height = 0;
+                biographyGroup.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
                 biographyGroup.requestLayout();
             });
         }
     }
 
+    /** 取消正在跑的高度动画；不复位 lp.height，由调用方决定复位到什么值。 */
+    private void cancelHeightAnimation() {
+        if (heightAnimator != null) {
+            heightAnimator.cancel();
+            heightAnimator = null;
+        }
+    }
+
     private void animateHeight(int from, int to, Runnable onEnd) {
+        cancelHeightAnimation();
         android.animation.ValueAnimator a = android.animation.ValueAnimator.ofInt(from, to);
         a.setDuration(250);
         a.addUpdateListener(anim -> {
@@ -850,11 +786,23 @@ public class VideoProfileView extends LinearLayout {
             biographyGroup.requestLayout();
         });
         a.addListener(new android.animation.AnimatorListenerAdapter() {
+            // Animator.cancel() 会先调 onAnimationCancel 再调 onAnimationEnd，
+            // 用这个标志避免旧动画的 onEnd（设 WRAP_CONTENT / GONE）被误执行。
+            private boolean cancelled;
+
+            @Override
+            public void onAnimationCancel(android.animation.Animator animation) {
+                cancelled = true;
+                if (heightAnimator == animation) heightAnimator = null;
+            }
+
             @Override
             public void onAnimationEnd(android.animation.Animator animation) {
-                onEnd.run();
+                if (heightAnimator == animation) heightAnimator = null;
+                if (!cancelled) onEnd.run();
             }
         });
+        heightAnimator = a;
         a.start();
     }
 
@@ -863,11 +811,24 @@ public class VideoProfileView extends LinearLayout {
         arrowImageView.setImageResource(
                 bioExpanded ? cfg.arrowExpanded : cfg.arrowCollapsed
         );
-        if (cfg.arrowColor != 0) arrowImageView.setColorFilter(cfg.arrowColor);
+        if (cfg.arrowColor != 0) {
+            arrowImageView.setColorFilter(cfg.arrowColor);
+        } else {
+            // [修复] 从有色改成 0 时不清掉会残留旧 tint
+            arrowImageView.clearColorFilter();
+        }
     }
 
     public void setArrowExpanded(boolean expanded) {
         if (bioExpanded == expanded) return;
+        // [修复] 直接展开/折叠（无动画）：先停掉可能残留的高度动画并复位
+        // 高度，否则会卡在动画中途的 px 值上。
+        cancelHeightAnimation();
+        ViewGroup.LayoutParams lp = biographyGroup.getLayoutParams();
+        if (lp != null) {
+            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+        }
+        biographyGroup.requestLayout();
         bioExpanded = expanded;
         syncArrow();
         biographyGroup.setVisibility(expanded ? View.VISIBLE : View.GONE);
@@ -878,6 +839,12 @@ public class VideoProfileView extends LinearLayout {
     // ============================================================
     private void applyConfig() {
         if (cfg == null) return;
+
+        // cfg 可能在 setConfig() 里被替换，同步给加载器（引用去重）
+        if (loaderConfigApplied != cfg) {
+            coverLoader.setConfig(buildLoaderConfig());
+            loaderConfigApplied = cfg;
+        }
 
         if (mainLayout != null) mainLayout.setBackgroundColor(cfg.backgroundColor);
 
@@ -907,9 +874,9 @@ public class VideoProfileView extends LinearLayout {
         }
 
         if (favoriteButton != null) {
-            favoriteButton.setImageResource(cfg.favoriteIconUnselected);
-            favoriteButton.setColorFilter((cfg.favoriteIconColor & 0x00FFFFFF) | 0x4D000000);
-            resizeImageButton(favoriteButton);
+            // [修复] 原来无条件设「未选中图标 + 70% 透明 tint」，会覆盖
+            // currentFav=true 的状态；setConfig 只应刷新外观、不刷新业务状态。
+            applyFavoriteStyle(currentFav);
         }
         applyIconButtonUI(downloadButton, cfg.downloadIcon, cfg.downloadIconColor);
 

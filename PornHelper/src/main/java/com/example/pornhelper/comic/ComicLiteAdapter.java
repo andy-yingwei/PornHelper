@@ -18,15 +18,9 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.bumptech.glide.Glide;
-import com.bumptech.glide.load.resource.bitmap.CenterCrop;
-import com.bumptech.glide.load.resource.bitmap.RoundedCorners;
-import com.bumptech.glide.request.RequestOptions;
-import com.example.glidehelper.AesOption;
-import com.example.glidehelper.ImageLoader;
-import com.example.glidehelper.LoadOption;
 import com.example.pornhelper.R;
 import com.example.pornhelper.helper.DebugLog;
+import com.example.pornhelper.helper.TripleImageLoader;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -39,68 +33,36 @@ import java.util.Map;
 
  * ComicLite 列表适配器（ListAdapter + DiffUtil）
  * 支持卡片样式、封面加载（普通 / AES / Cookie-Header 三路分支）、
- * 标题显示、信息条（status / latestChapter / rating / views）、
- * 点击回调
+ * 标题显示、信息条（status / latestChapter / rating / views）、点击回调。
 
  * 信息条只显示 4 个字段，按此顺序：
  *   连载状态 → 最新章节 → 评分 → 人气
- * author / chapterCount / tags / updateDate 不在列表页显示，
- * 随对象传递给详情页
-
- * 功能覆盖：
- *   - 卡片背景色、圆角
- *   - 封面加载三路分支（AES > Cookie/Header > 普通）
- *   - 标题文字样式
- *   - 信息条动态管理（TextView 复用/新建/隐藏）
- *   - 点击回调（OnItemClickListener）
+ * author / chapterCount / tags / updateDate 不在列表页显示，随对象传递给详情页。
 
  * 鉴权参数运行时互斥切换：
- *   - setAesKeyIv()        → AES 模式
- *   - setCookiesHeaders()  → Cookie/Header 模式
- *   - clearAuthParams()    → 普通模式
+ *   setAesKeyIv() → AES；setCookiesHeaders() → Cookie/Header；
+ *   clearAuthParams() → 普通。
 
- * 布局：
- *   - R.layout.adapter_comic_lite
-
- * 日志：
- *   - 实例级 DebugLog + enabled 开关
- *   - 格式对齐 PortraitLiteAdapter
+ * 布局：R.layout.adapter_comic_lite
 
  * ============================================================
- * 使用范例
- * ============================================================
+ * 对外 API 零增减：两个构造 / enableLog / disableLog / setAesKeyIv /
+ * setCookiesHeaders / clearAuthParams / setOnItemClickListener /
+ * updateData / setWithCover / isWithCover / ViewHolder /
+ * OnItemClickListener 全部保持原签名。
 
- * 1. 普通模式（无鉴权）：
+ * 使用范例：
  * <pre>
- * List<ComicLite> list = new ArrayList<>();
  * ComicLiteConfig config = ComicLiteConfig.defaultConfig(context);
- *
  * ComicLiteAdapter adapter = new ComicLiteAdapter(list, config);
- * adapter.setOnItemClickListener((item, position) -> {
- *     // 处理点击
- * });
+ * adapter.setOnItemClickListener((item, position) -> { });
  * recyclerView.setAdapter(adapter);
  *
- * // 更新数据
- * adapter.updateData(newList);
- * </pre>
- *
- * 2. AES 模式：
- * <pre>
- * adapter.setAesKeyIv("key", "iv");
- * adapter.updateData(newList);
- * </pre>
- *
- * 3. Cookie/Header 模式：
- * <pre>
- * Map&lt;String, String&gt; cookies = new HashMap&lt;&gt;();
- * Map&lt;String, String&gt; headers = new HashMap&lt;&gt;();
- * adapter.setCookiesHeaders(cookies, headers);
- * </pre>
- *
- * 4. 启用日志：
- * <pre>
+ * adapter.setAesKeyIv("key", "iv");   // 切 AES
+ * adapter.setCookiesHeaders(cookies, headers);  // 切 Cookie/Header
+ * adapter.clearAuthParams();          // 回退普通
  * adapter.enableLog("ComicLite");
+ * adapter.updateData(newList);
  * </pre>
  *
  * @date 2026-11-27
@@ -131,45 +93,43 @@ public class ComicLiteAdapter extends ListAdapter<ComicLite, ComicLiteAdapter.Vi
             };
 
     /* ==================== 日志 ==================== */
-    private final String DEFAULT_TAG = "ComicLiteAdapter";
+    private static final String DEFAULT_TAG = "ComicLiteAdapter";
     private DebugLog debugLog = new DebugLog(DEFAULT_TAG);
     private boolean enabled = false;
 
     public void enableLog(String tag) {
         this.enabled = true;
         DebugLog.enableLog();
-        debugLog = new DebugLog((tag != null && !tag.trim().isEmpty()) ? tag : DEFAULT_TAG);
+        String realTag = (tag != null && !tag.trim().isEmpty()) ? tag : DEFAULT_TAG;
+        debugLog = new DebugLog(realTag);
+        // 三路日志与加载器共用同一个 tag；callback 已在构造里挂好
+        coverLoader.enableLog(realTag);
     }
 
     public void disableLog() {
         this.enabled = false;
+        // 必须一并关闭加载器：callback 非空时 logD/W/E 不看本类的 enabled
+        coverLoader.disableLog();
     }
 
-    /* ==================== 鉴权参数 ==================== */
-    private String aesKey;
-    private String aesIv;
-    private Map<String, String> cookies;
-    private Map<String, String> headers;
+    /* ==================== 三路加载器（替代原四个鉴权字段） ==================== */
+    private final TripleImageLoader coverLoader = new TripleImageLoader();
+    /** 已同步给 coverLoader 的 config 引用，避免每次 onBind 重建 Config。 */
+    private ComicLiteConfig loaderConfigApplied;
 
     public void setAesKeyIv(String key, String iv) {
-        this.aesKey = key;
-        this.aesIv = iv;
-        this.cookies = null;
-        this.headers = null;
+        coverLoader.setAesKeyIv(key, iv);
+        notifyItemRangeChanged(0, getItemCount());
     }
 
     public void setCookiesHeaders(Map<String, String> cookies, Map<String, String> headers) {
-        this.cookies = cookies;
-        this.headers = headers;
-        this.aesKey = null;
-        this.aesIv = null;
+        coverLoader.setCookiesHeaders(cookies, headers);
+        notifyItemRangeChanged(0, getItemCount());
     }
 
     public void clearAuthParams() {
-        this.aesKey = null;
-        this.aesIv = null;
-        this.cookies = null;
-        this.headers = null;
+        coverLoader.clearAuthParams();
+        notifyItemRangeChanged(0, getItemCount());
     }
 
     /* ==================== Config ==================== */
@@ -192,7 +152,15 @@ public class ComicLiteAdapter extends ListAdapter<ComicLite, ComicLiteAdapter.Vi
     public ComicLiteAdapter(@Nullable List<ComicLite> list, @Nullable ComicLiteConfig config) {
         super(DIFF_CALLBACK);
         this.config = config;
-        this.debugLog = new DebugLog(DEFAULT_TAG);
+
+        // callback 只挂一次，匿名类读的是实例字段 debugLog，
+        // enableLog 换 tag 后自动跟随。
+        coverLoader.setLogCallback(new TripleImageLoader.LogCallback() {
+            @Override public void d(String msg) { debugLog.d(msg); }
+            @Override public void w(String msg) { debugLog.w(msg); }
+            @Override public void e(String msg, Throwable t) { debugLog.e(msg, t); }
+        });
+
         submitList(list == null ? new ArrayList<>() : new ArrayList<>(list));
     }
 
@@ -200,25 +168,35 @@ public class ComicLiteAdapter extends ListAdapter<ComicLite, ComicLiteAdapter.Vi
         this(list, null);
     }
 
+    /** ComicLiteConfig → 公共加载器的轻量 Config；不含业务类依赖。 */
+    private TripleImageLoader.Config buildLoaderConfig() {
+        return new TripleImageLoader.Config()
+                .placeholder(config.coverPlaceholder)
+                .error(config.coverError)
+                .roundRadiusDp(config.coverRoundRadius)
+                // 与原 loadCover 顺序等价：url 空时直接 return，不会走到这里
+                .overrideHeightDp(config.coverHeight)
+                // 漫画列表：url 为空时 GONE，与原 loadCover 一致
+                .hideViewWhenUrlEmpty(true)
+                .skipMemoryCache(config.skipMemoryCache)
+                .diskCacheStrategy(config.diskCacheStrategy);
+    }
+
     /* ==================== 数据更新 ==================== */
     public void updateData(@Nullable List<ComicLite> list) {
         int size = (list != null) ? list.size() : 0;
         if (enabled) debugLog.d(getClass().getSimpleName() + "更新数据 listSize=" + size);
 
-        List<ComicLite> newList;
-        if (list == null || list.isEmpty()) {
-            newList = new ArrayList<>();
-        } else {
-            newList = new ArrayList<>(list);
-        }
-
-        submitList(newList, () -> {
+        // [R5] 原 if/else 两支都 new ArrayList，收敛成一行
+        submitList(list == null ? new ArrayList<>() : new ArrayList<>(list), () -> {
         });
     }
 
     /* ==================== 无封面开关 ==================== */
     public void setWithCover(boolean withCover) {
+        if (this.withCover == withCover) return;
         this.withCover = withCover;
+        notifyItemRangeChanged(0, getItemCount());
     }
 
     public boolean isWithCover() {
@@ -240,10 +218,14 @@ public class ComicLiteAdapter extends ListAdapter<ComicLite, ComicLiteAdapter.Vi
         Context ctx = holder.itemView.getContext();
         ComicLite item = getItem(position);
 
-        // config 延迟初始化
+        // config 延迟初始化（原逻辑保持），并同步给三路加载器
         if (config == null) {
             config = ComicLiteConfig.defaultConfig(ctx);
             if (enabled) debugLog.d("config 为 null，延迟初始化默认配置");
+        }
+        if (loaderConfigApplied != config) {
+            coverLoader.setConfig(buildLoaderConfig());
+            loaderConfigApplied = config;
         }
 
         if (item == null) return;
@@ -259,15 +241,19 @@ public class ComicLiteAdapter extends ListAdapter<ComicLite, ComicLiteAdapter.Vi
         holder.titleView.setTextColor(config.titleTextColor);
         holder.titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, config.titleTextSize);
 
-        /* ---- 封面 ---- */
+        /* ---- 封面：三路判定 / 空 url / 尺寸 / 异常兜底全在 TripleImageLoader ---- */
         if (withCover) {
-            loadCover(holder, item, ctx);
+            coverLoader.load(ctx, holder.coverView, item.getCover(),
+                    holder.getBindingAdapterPosition());
         } else {
+            // 清请求再隐藏：holder 复用时避免旧请求残留 / 旧图闪现
+            coverLoader.clear(holder.coverView);
             holder.coverView.setVisibility(View.GONE);
         }
 
         /* ---- 信息区 ---- */
-        holder.infoContainer.setGravity(Gravity.CENTER_HORIZONTAL);
+        // [R7] 保留 XML 的 center_vertical，同时补上水平居中
+        holder.infoContainer.setGravity(Gravity.CENTER);
         bindInfoContainer(holder.infoContainer, ctx, item);
 
         /* ---- 点击 ---- */
@@ -279,6 +265,7 @@ public class ComicLiteAdapter extends ListAdapter<ComicLite, ComicLiteAdapter.Vi
                         + "  数据=" + item.toLogString());
             }
             if (listener != null) {
+                // 与迁移前一致：回调取当前列表对象，不用 lambda 捕获的旧 item
                 listener.onItemClick(getItem(pos), pos);
             }
         });
@@ -346,105 +333,6 @@ public class ComicLiteAdapter extends ListAdapter<ComicLite, ComicLiteAdapter.Vi
         tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         container.addView(tv);
         return tv;
-    }
-
-    /* ==================== 封面加载（三路分支） ==================== */
-    private void loadCover(@NonNull ViewHolder holder, ComicLite item, Context ctx) {
-        String coverUrl = item.getCover();
-
-        if (TextUtils.isEmpty(coverUrl)) {
-            holder.coverView.setVisibility(View.GONE);
-            if (enabled) {
-                debugLog.w(getClass().getSimpleName() + " 加载封面跳过(url无效) 位置="
-                        + holder.getBindingAdapterPosition());
-            }
-            return;
-        }
-
-        holder.coverView.setVisibility(View.VISIBLE);
-
-        if (config.coverHeight > 0) {
-            ViewGroup.LayoutParams lp = holder.coverView.getLayoutParams();
-            lp.height = dp2px(ctx, config.coverHeight);
-            holder.coverView.setLayoutParams(lp);
-        }
-
-        /* ===== 1. AES ===== */
-        if (!TextUtils.isEmpty(aesKey) && !TextUtils.isEmpty(aesIv)) {
-
-            if (enabled) debugLog.d(getClass().getSimpleName() + " 封面加载模式: AES");
-            try {
-                LoadOption option = new LoadOption()
-                        .forList()
-                        .placeholder(config.coverPlaceholder)
-                        .error(config.coverError)
-                        .round(config.coverRoundRadius);
-                option.skipMemoryCache(config.skipMemoryCache);
-                option.diskCacheStrategy(config.diskCacheStrategy);
-
-                ImageLoader.with(ctx).loadAesBitmap(
-                        coverUrl, holder.coverView, option,
-                        AesOption.create(aesKey, aesIv));
-            } catch (Exception e) {
-                if (enabled) debugLog.e(getClass().getSimpleName() + " AES加载封面错误", e);
-                holder.coverView.setImageResource(config.coverError);
-            }
-
-            /* ===== 2. Cookie / Header（cookies 或 headers 有其一即可）===== */
-        } else if ((cookies != null && !cookies.isEmpty()) || (headers != null && !headers.isEmpty())) {
-
-            if (enabled) debugLog.d(getClass().getSimpleName() + " 封面加载模式: Cookie/Header");
-
-            try {
-                LoadOption option = new LoadOption()
-                        .forList()
-                        .placeholder(config.coverPlaceholder)
-                        .error(config.coverError)
-                        .round(config.coverRoundRadius);
-                option.skipMemoryCache(config.skipMemoryCache);
-                option.diskCacheStrategy(config.diskCacheStrategy);
-
-                if (cookies != null && !cookies.isEmpty()) {
-                    option.addCookies(cookies);
-                    if (enabled) debugLog.d("  添加 cookies: " + cookies.size() + " 条");
-                }
-
-                if (headers != null && !headers.isEmpty()) {
-                    option.addHeaders(headers);
-                    if (enabled) debugLog.d("  添加 headers: " + headers.size() + " 条");
-                }
-
-                ImageLoader.with(ctx).load(coverUrl, holder.coverView, option);
-            } catch (Exception e) {
-                if (enabled) debugLog.e(getClass().getSimpleName() + " Cookie/Header加载封面错误", e);
-                holder.coverView.setImageResource(config.coverError);
-            }
-
-            /* ===== 3. 普通 ===== */
-        } else {
-
-            if (enabled) debugLog.d(getClass().getSimpleName() + " 封面加载模式: 普通");
-            try {
-                RequestOptions options = new RequestOptions().transform(new CenterCrop());
-                if (config.coverRoundRadius > 0) {
-                    options = options.transform(
-                            new CenterCrop(),
-                            new RoundedCorners(dp2px(ctx, config.coverRoundRadius)));
-                }
-
-                Glide.with(ctx)
-                        .load(coverUrl)
-                        .apply(options)
-                        .placeholder(config.coverPlaceholder)
-                        .error(config.coverError)
-                        .skipMemoryCache(config.skipMemoryCache)
-                        .diskCacheStrategy(config.diskCacheStrategy)
-                        .into(holder.coverView);
-            } catch (Exception e) {
-                if (enabled) debugLog.e(getClass().getSimpleName() + " 普通加载封面错误", e);
-                holder.coverView.setImageResource(config.coverError);
-            }
-        }
     }
 
     /* ==================== ViewHolder ==================== */

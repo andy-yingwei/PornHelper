@@ -4,6 +4,27 @@ import androidx.annotation.ColorInt;
 
 /**
  * Tag UI 配置（样式严格对齐 PlaySourceConfig）
+
+ * [不改] 本类字段全是 @ColorInt int 与 dp/sp int，没有 @DrawableRes、
+ *   没有 DiskCacheStrategy，前几批 Config 补的 0 / null 兜底在这里不适用；
+ *   本类原本也没有 copyFrom，不擅自新增（会扩大 public API）。
+ *   其余私有构造、全部 Builder 方法、build 逐行未改。
+
+ * 使用范例：
+ * <pre>
+ * // 1. 默认配置
+ * TagConfig cfg = TagConfig.defaultConfig();
+ *
+ * // 2. 自定义配置
+ * TagConfig custom = new TagConfig.Builder()
+ *         .itemBackground(0xFF000000)
+ *         .itemCornerRadius(0)
+ *         .textColor(0xFF938F99)
+ *         .textSize(12)
+ *         .strokeColors(0xFF938F99)
+ *         .strokeWidth(1)
+ *         .build();
+ * </pre>
  */
 public final class TagConfig {
 
@@ -46,17 +67,8 @@ public final class TagConfig {
      * 默认配置
      * ========================================================= */
     public static TagConfig defaultConfig() {
-        return new Builder()
-                .itemBackground(0xFF000000)      // 黑色
-                .itemCornerRadius(0)            // 0dp
-
-                .textColor(0xFF938F99)
-                .textSize(12)                   // 12sp
-
-                .strokeColors(0xFF938F99)
-                .strokeWidth(1)                 // 1dp
-
-                .build();
+        // 默认值统一由 Builder 的字段初始化提供，避免两处重复定义
+        return new Builder().build();
     }
 
     /* =========================================================

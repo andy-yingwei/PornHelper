@@ -94,10 +94,10 @@ public class AppDAO {
     }
 
     /**
-     * 判断 FavoriteActorDAO 日志是否允许打印
+     * 判断 AppDAO 日志是否允许打印
      * 需同时满足：
      * - DebugLog 全局开关
-     * - FavoriteActorDAO 文件级开关
+     * - AppDAO 文件级开关
      */
     public static boolean isLogEnabled() {
         return enabled && DebugLog.isLogEnabled();
@@ -110,13 +110,14 @@ public class AppDAO {
      *
      * @return true = 存在；false = 不存在或查询异常
      * 日志：
-     * - 成功：App数据表  存在
+     * - 查询成功：App数据表  存在 / 不存在（按实际结果）
      * - 异常：App数据表  不存在（附带异常）
      */
     public static boolean exists() {
         try {
             boolean ok = LitePal.findFirst(App.class) != null;
-            if (isLogEnabled()) debugLog.d("App数据表  存在");
+            // 原来无论 ok 真假都打「存在」，表为空时日志误导
+            if (isLogEnabled()) debugLog.d("App数据表  " + (ok ? "存在" : "不存在"));
             return ok;
         } catch (Exception e) {
             if (isLogEnabled()) debugLog.e("App数据表  不存在", e);
@@ -225,7 +226,9 @@ public class AppDAO {
         try {
             App app = new App(url, colorEnabled, loginCount, dynamicTheme);
             boolean ok = app.save();
-            if (enabled && ok) debugLog.d("App数据表  记录插入成功");
+            // 与本文件其它日志调用统一走 isLogEnabled()。
+            // 注：DebugLog.d 内部已判全局闸，行为与原来等价，只是口径统一。
+            if (isLogEnabled() && ok) debugLog.d("App数据表  记录插入成功");
             return ok;
         } catch (Exception e) {
             if (isLogEnabled()) debugLog.e("App数据表  记录插入失败异常", e);
@@ -321,4 +324,6 @@ public class AppDAO {
         }
     }
 }
+
+
 

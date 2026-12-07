@@ -103,13 +103,19 @@ public class VideoDAO {
     }
 
     /**
-     * 判断 FavoriteActorDAO 日志是否允许打印
+     * 判断 VideoDAO 日志是否允许打印
      * 需同时满足：
      * - DebugLog 全局开关
-     * - FavoriteActorDAO 文件级开关
+     * - VideoDAO 文件级开关
      */
     public static boolean isLogEnabled() {
         return enabled && DebugLog.isLogEnabled();
+    }
+
+    // ==================== 内部工具 ====================
+
+    private static String safeTrim(String s) {
+        return s != null ? s.trim() : null;
     }
 
     // ==================== 是否存在 ====================
@@ -124,13 +130,18 @@ public class VideoDAO {
      * - 异常：Video数据表  按标题判断存在性异常
      */
     public static boolean existsByTitle(String title) {
+        String trimmed = safeTrim(title);
+        if (trimmed == null || trimmed.isEmpty()) {
+            if (isLogEnabled()) debugLog.w("Video数据表  按标题判断存在性跳过：title为空");
+            return false;
+        }
         try {
-            Video video = LitePal.where("title = ?", title).findFirst(Video.class);
+            Video video = LitePal.where("title = ?", trimmed).findFirst(Video.class);
             if (video != null) {
-                if (isLogEnabled()) debugLog.d("Video数据表  标题存在 title=" + title);
+                if (isLogEnabled()) debugLog.d("Video数据表  标题存在 title=" + trimmed);
                 return true;
             }
-            if (isLogEnabled()) debugLog.d("Video数据表  标题不存在 title=" + title);
+            if (isLogEnabled()) debugLog.d("Video数据表  标题不存在 title=" + trimmed);
             return false;
         } catch (Exception e) {
             if (isLogEnabled()) debugLog.e("Video数据表  按标题判断存在性异常", e);
@@ -148,13 +159,18 @@ public class VideoDAO {
      * - 异常：Video数据表  按url判断存在性异常
      */
     public static boolean existsByUrl(String url) {
+        String trimmed = safeTrim(url);
+        if (trimmed == null || trimmed.isEmpty()) {
+            if (isLogEnabled()) debugLog.w("Video数据表  按url判断存在性跳过：url为空");
+            return false;
+        }
         try {
-            Video video = LitePal.where("url = ?", url).findFirst(Video.class);
+            Video video = LitePal.where("url = ?", trimmed).findFirst(Video.class);
             if (video != null) {
-                if (isLogEnabled()) debugLog.d("Video数据表  url存在 url=" + url);
+                if (isLogEnabled()) debugLog.d("Video数据表  url存在 url=" + trimmed);
                 return true;
             }
-            if (isLogEnabled()) debugLog.d("Video数据表  url不存在 url=" + url);
+            if (isLogEnabled()) debugLog.d("Video数据表  url不存在 url=" + trimmed);
             return false;
         } catch (Exception e) {
             if (isLogEnabled()) debugLog.e("Video数据表  按url判断存在性异常", e);
@@ -173,12 +189,17 @@ public class VideoDAO {
      * - 异常：Video数据表  模糊查询标题异常
      */
     public static List<Video> findByTitleLike(String keyword) {
+        String trimmed = safeTrim(keyword);
+        if (trimmed == null || trimmed.isEmpty()) {
+            if (isLogEnabled()) debugLog.w("Video数据表  模糊查询跳过：keyword为空");
+            return new ArrayList<>();
+        }
         try {
             List<Video> list =
-                    LitePal.where("title like ?", "%" + keyword + "%").find(Video.class);
+                    LitePal.where("title like ?", "%" + trimmed + "%").find(Video.class);
             if (isLogEnabled()) {
                 debugLog.d("Video数据表  模糊查询标题 命中数量="
-                        + (list != null ? list.size() : 0) + " keyword=" + keyword);
+                        + (list != null ? list.size() : 0) + " keyword=" + trimmed);
             }
             return list != null ? list : new ArrayList<>();
         } catch (Exception e) {
@@ -215,7 +236,7 @@ public class VideoDAO {
     /**
      * 插入视频（标题已存在则跳过，不重复插入）
      * @param video Video 对象（非 null）
-     * @return true = 首次插入成功；false = 标题已存在(跳过) / video 为 null / 插入失败或异常
+     * @return true = 首次插入成功；false = 标题已存在(跳过) / video 为 null / title 为空 / 插入失败或异常
      * 日志：
      * - Video数据表  标题已存在跳过插入 title=xxx
      * - Video数据表  插入成功 title=xxx
@@ -223,10 +244,20 @@ public class VideoDAO {
      * - 异常：Video数据表  插入(按标题去重)异常
      */
     public static boolean insertIfTitleNotExists(Video video) {
-        if (video == null) return false;
-        if (existsByTitle(video.getTitle())) {
+        if (video == null) {
+            if (isLogEnabled()) debugLog.w("Video数据表  插入跳过：video为null");
+            return false;
+        }
+        String title = safeTrim(video.getTitle());
+        if (title == null || title.isEmpty()) {
+            if (isLogEnabled()) debugLog.w("Video数据表  插入跳过：title为空");
+            return false;
+        }
+        // 写回 trim 后的值，避免「查用 trim 值、存用原值」导致重复插入
+        video.setTitle(title);
+        if (existsByTitle(title)) {
             if (isLogEnabled()) {
-                debugLog.d("Video数据表  标题已存在跳过插入 title=" + video.getTitle());
+                debugLog.d("Video数据表  标题已存在跳过插入 title=" + title);
             }
             return false;
         }
@@ -234,9 +265,9 @@ public class VideoDAO {
             boolean ok = video.save();
             if (isLogEnabled()) {
                 if (ok) {
-                    debugLog.d("Video数据表  插入成功 title=" + video.getTitle());
+                    debugLog.d("Video数据表  插入成功 title=" + title);
                 } else {
-                    debugLog.e("Video数据表  插入失败 title=" + video.getTitle(), null);
+                    debugLog.e("Video数据表  插入失败 title=" + title, null);
                 }
             }
             return ok;
@@ -249,7 +280,7 @@ public class VideoDAO {
     /**
      * 插入视频（url 已存在则跳过，不重复插入）
      * @param video Video 对象（非 null）
-     * @return true = 首次插入成功；false = url 已存在(跳过) / video 为 null / 插入失败或异常
+     * @return true = 首次插入成功；false = url 已存在(跳过) / video 为 null / url 为空 / 插入失败或异常
      * 日志：
      * - Video数据表  url已存在跳过插入 url=xxx
      * - Video数据表  插入成功 url=xxx
@@ -257,10 +288,20 @@ public class VideoDAO {
      * - 异常：Video数据表  插入(按url去重)异常
      */
     public static boolean insertIfUrlNotExists(Video video) {
-        if (video == null) return false;
-        if (existsByUrl(video.getUrl())) {
+        if (video == null) {
+            if (isLogEnabled()) debugLog.w("Video数据表  插入跳过：video为null");
+            return false;
+        }
+        String url = safeTrim(video.getUrl());
+        if (url == null || url.isEmpty()) {
+            if (isLogEnabled()) debugLog.w("Video数据表  插入跳过：url为空");
+            return false;
+        }
+        // 同上：写回 trim 后的值
+        video.setUrl(url);
+        if (existsByUrl(url)) {
             if (isLogEnabled()) {
-                debugLog.d("Video数据表  url已存在跳过插入 url=" + video.getUrl());
+                debugLog.d("Video数据表  url已存在跳过插入 url=" + url);
             }
             return false;
         }
@@ -268,9 +309,9 @@ public class VideoDAO {
             boolean ok = video.save();
             if (isLogEnabled()) {
                 if (ok) {
-                    debugLog.d("Video数据表  插入成功 url=" + video.getUrl());
+                    debugLog.d("Video数据表  插入成功 url=" + url);
                 } else {
-                    debugLog.e("Video数据表  插入失败 url=" + video.getUrl(), null);
+                    debugLog.e("Video数据表  插入失败 url=" + url, null);
                 }
             }
             return ok;
@@ -291,10 +332,15 @@ public class VideoDAO {
      * - 异常：Video数据表  按标题删除异常
      */
     public static int deleteByTitle(String title) {
+        String trimmed = safeTrim(title);
+        if (trimmed == null || trimmed.isEmpty()) {
+            if (isLogEnabled()) debugLog.w("Video数据表  按标题删除跳过：title为空");
+            return 0;
+        }
         try {
-            int rows = LitePal.deleteAll(Video.class, "title = ?", title);
+            int rows = LitePal.deleteAll(Video.class, "title = ?", trimmed);
             if (isLogEnabled()) {
-                debugLog.d("Video数据表  按标题删除 行数=" + rows + " title=" + title);
+                debugLog.d("Video数据表  按标题删除 行数=" + rows + " title=" + trimmed);
             }
             return rows;
         } catch (Exception e) {
@@ -312,10 +358,15 @@ public class VideoDAO {
      * - 异常：Video数据表  按url删除异常
      */
     public static int deleteByUrl(String url) {
+        String trimmed = safeTrim(url);
+        if (trimmed == null || trimmed.isEmpty()) {
+            if (isLogEnabled()) debugLog.w("Video数据表  按url删除跳过：url为空");
+            return 0;
+        }
         try {
-            int rows = LitePal.deleteAll(Video.class, "url = ?", url);
+            int rows = LitePal.deleteAll(Video.class, "url = ?", trimmed);
             if (isLogEnabled()) {
-                debugLog.d("Video数据表  按url删除 行数=" + rows + " url=" + url);
+                debugLog.d("Video数据表  按url删除 行数=" + rows + " url=" + trimmed);
             }
             return rows;
         } catch (Exception e) {

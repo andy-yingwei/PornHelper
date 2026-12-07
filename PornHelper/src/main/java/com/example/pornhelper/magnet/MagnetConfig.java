@@ -68,23 +68,8 @@ public final class MagnetConfig {
      * 默认配置（和 XML 同源）
      * ========================================================= */
     public static MagnetConfig defaultConfig() {
-        return new Builder()
-                .itemBackground(0xFF000000)
-                .itemCornerRadius(0)
-
-                .titleTextColor(0xFF938F99)
-                .titleTextSize(12)
-
-                .infoTextColor(0xFF938F99)
-                .infoTextSize(10)
-
-                .magnetTextColor(0xFF938F99)
-                .magnetTextSize(12)
-
-                .pillStrokeColor(0xFF938F99)
-                .pillStrokeWidth(1)
-
-                .build();
+        // 默认值统一由 Builder 的字段初始化提供，避免两处重复定义
+        return new Builder().build();
     }
 
     /* =========================================================

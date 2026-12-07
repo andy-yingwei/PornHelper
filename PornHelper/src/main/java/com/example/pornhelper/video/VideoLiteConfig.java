@@ -16,8 +16,7 @@ import com.example.pornhelper.helper.ResHelper;
  *
  * <p><b>功能简介：</b></p>
  * <ul>
- *     <li>用于配置 {@code VideoLiteAdapter} 及其衍生 Adapter 的
- *         视觉样式与行为参数</li>
+ *     <li>用于配置 {@code VideoLiteAdapter} 的视觉样式与行为参数</li>
  *     <li>采用 <b>Builder 模式</b> 构建，支持链式调用与配置拷贝</li>
  *     <li>所有尺寸参数统一使用 <b>dp / sp</b> 逻辑单位</li>
  *     <li>提供 {@link #defaultConfig(Context)} 浅色主题默认配置</li>
@@ -59,7 +58,7 @@ import com.example.pornhelper.helper.ResHelper;
  *         .favoriteIcon(R.drawable.ic_star_fill)
  *         .build();
  *
- * // 3. 基于已有配置修改（拷贝 + 覆盖）
+ * // 3. 基于已有配置修改（字段全是 final，不能直接赋值）
  * VideoLiteConfig modifiedConfig = new VideoLiteConfig.Builder()
  *         .copyFrom(config)
  *         .coverHeight(260)
@@ -75,16 +74,10 @@ import com.example.pornhelper.helper.ResHelper;
  * <ul>
  *     <li>配置对象创建后不可修改，需通过 {@code copyFrom()} + {@code build()} 派生新配置</li>
  *     <li>尺寸单位均为 dp / sp，Adapter 内部会自行转换为 px</li>
- *     <li>{@code defaultConfig(Context)} 依赖 {@code Colors.of()} 与 {@code R.color} 资源，
+ *     <li>{@code defaultConfig(Context)} 依赖 {@code ResHelper.getColor(ctx, R.color.xxx)}，
  *         请确保资源存在</li>
- *     <li>Glide 缓存策略仅对封面加载生效</li>
+ *     <li>Glide 缓存策略仅对封面加载生效；AES 路由库兜底为 NONE，不读此字段</li>
  * </ul>
- *
- * <p><b>作者：</b>TODO</p>
- * <p><b>创建时间：</b>TODO</p>
- *
- * @see com.example.pornhelper.video.VideoLiteAdapter
- * @see com.bumptech.glide.load.engine.DiskCacheStrategy
  */
 public final class VideoLiteConfig {
 
@@ -163,6 +156,10 @@ public final class VideoLiteConfig {
 
     /* =========================================================
      * 默认配置（浅色主题）
+     *
+     * [保留完整链式] 3 个颜色走 Context 资源，与 Builder 字段初始值
+     * （硬编码 0xFFFFFFFF / 0xFF000000）不同，不能简化成
+     * new Builder().build()。
      * ========================================================= */
     public static VideoLiteConfig defaultConfig(Context ctx) {
         return new Builder()
@@ -255,7 +252,7 @@ public final class VideoLiteConfig {
         }
 
         public Builder diskCacheStrategy(DiskCacheStrategy strategy) {
-            this.diskCacheStrategy = strategy;
+            this.diskCacheStrategy = (strategy == null) ? DiskCacheStrategy.AUTOMATIC : strategy;
             return this;
         }
 

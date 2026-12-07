@@ -11,44 +11,35 @@ import com.example.pornhelper.helper.ResHelper;
 
 /**
  * ============================================================
- * FilmStudioConfig
+ * StudioConfig
  * ============================================================
- *
- * <p><b>功能简介：</b></p>
- * <ul>
- *     <li>用于配置 {@code FilmStudioAdapter} 及其衍生 Adapter 的
- *         视觉样式与行为参数</li>
- *     <li>采用 <b>Builder 模式</b> 构建，支持链式调用与配置拷贝</li>
- *     <li>所有尺寸参数统一使用 <b>dp / sp</b> 逻辑单位</li>
- *     <li>提供 {@link #defaultConfig(Context)} 浅色主题默认配置</li>
- *     <li>配置对象为 <b>不可变（final）</b>，线程安全，可跨 Adapter 复用</li>
- * </ul>
- *
- * <p><b>配置分类：</b></p>
- * <table border="1" cellspacing="0" cellpadding="4">
- *     <tr><th>分类</th><th>关键参数</th><th>说明</th></tr>
- *     <tr><td>卡片</td><td>{@code backgroundColor}, {@code backgroundRadius}</td><td>卡片背景色与圆角</td></tr>
- *     <tr><td>封面</td><td>{@code coverHeight}, {@code coverRoundRadius}, {@code coverPlaceholder}, {@code coverError}</td><td>封面尺寸、圆角、占位/错误图</td></tr>
- *     <tr><td>标题</td><td>{@code nameTextSize}, {@code nameTextColor}</td><td>标题文字大小与颜色</td></tr>
- *     <tr><td>信息</td><td>{@code infoTextSize}, {@code infoTextColor}</td><td>信息行文字大小与颜色</td></tr>
- *     <tr><td>收藏</td><td>{@code favoriteIconSize}, {@code favoriteIcon}</td><td>收藏图标尺寸与资源</td></tr>
- *     <tr><td>缓存</td><td>{@code skipMemoryCache}, {@code diskCacheStrategy}</td><td>Glide 缓存策略</td></tr>
- * </table>
- *
- * <p><b>完整使用范例：</b></p>
- *
+ * 用于配置 {@link StudioAdapter} 的视觉样式与行为参数：
+ *   - 采用 Builder 模式构建，支持链式调用与 copyFrom 拷贝
+ *   - 所有尺寸参数统一使用 dp / sp 逻辑单位
+ *   - 提供 {@link #defaultConfig(Context)}（深色主题：黑底白字）
+ *   - 配置对象不可变（14 个字段全 final），可跨 Adapter 复用
+
+ * 配置分类：
+ *   - 卡片：backgroundColor, backgroundRadius
+ *   - 封面：coverHeight, coverRoundRadius, coverPlaceholder, coverError
+ *   - 标题：nameTextSize, nameTextColor
+ *   - 信息：infoTextSize, infoTextColor
+ *   - 收藏：favoriteIconSize, favoriteIcon
+ *   - 缓存：skipMemoryCache, diskCacheStrategy
+
+ * 使用范例：
  * <pre>
- * // 1. 使用默认配置（浅色主题）
- * FilmStudioConfig config = FilmStudioConfig.defaultConfig(context);
+ * // 1. 使用默认配置（深色主题）
+ * StudioConfig config = StudioConfig.defaultConfig(context);
  *
  * // 2. 自定义配置（链式 Builder）
- * FilmStudioConfig customConfig = new FilmStudioConfig.Builder()
+ * StudioConfig customConfig = new StudioConfig.Builder()
  *         .backgroundColor(Color.WHITE)
  *         .backgroundRadius(8)
  *         .coverHeight(200)
  *         .coverRoundRadius(6)
- *         .coverPlaceholder(R.drawable.placeholder_film)
- *         .coverError(R.drawable.placeholder_film)
+ *         .coverPlaceholder(R.drawable.placeholder_video)
+ *         .coverError(R.drawable.placeholder_video)
  *         .skipMemoryCache(false)
  *         .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
  *         .nameTextSize(16)
@@ -59,32 +50,24 @@ import com.example.pornhelper.helper.ResHelper;
  *         .favoriteIcon(R.drawable.ic_star_fill)
  *         .build();
  *
- * // 3. 基于已有配置修改（拷贝 + 覆盖）
- * FilmStudioConfig modifiedConfig = new FilmStudioConfig.Builder()
+ * // 3. 基于已有配置修改（拷贝 + 覆盖；字段是 final，不能直接赋值）
+ * StudioConfig modifiedConfig = new StudioConfig.Builder()
  *         .copyFrom(config)
  *         .coverHeight(260)
  *         .nameTextSize(20)
  *         .build();
  *
  * // 4. 应用到 Adapter
- * FilmStudioAdapter adapter = new FilmStudioAdapter(list, customConfig);
+ * StudioAdapter adapter = new StudioAdapter(list, customConfig);
  * recyclerView.setAdapter(adapter);
  * </pre>
  *
- * <p><b>注意事项：</b></p>
- * <ul>
- *     <li>配置对象创建后不可修改，需通过 {@code copyFrom()} + {@code build()} 派生新配置</li>
- *     <li>尺寸单位均为 dp / sp，Adapter 内部会自行转换为 px</li>
- *     <li>{@code defaultConfig(Context)} 依赖 {@code Colors.of()} 与 {@code R.color} 资源，
- *         请确保资源存在</li>
- *     <li>Glide 缓存策略仅对封面加载生效</li>
- * </ul>
- *
- * <p><b>作者：</b>TODO</p>
- * <p><b>创建时间：</b>TODO</p>
- *
- * @see StudioAdapter
- * @see com.bumptech.glide.load.engine.DiskCacheStrategy
+ * 注意事项：
+ *   - 配置对象创建后不可修改，需通过 copyFrom() + build() 派生新配置
+ *   - 尺寸单位均为 dp / sp，Adapter 内部会自行转换为 px
+ *   - defaultConfig(Context) 依赖 ResHelper.getColor(ctx, R.color.xxx)，
+ *     请确保资源存在
+ *   - Glide 缓存策略仅对封面加载生效；AES 路由库兜底为 NONE，不读此字段
  */
 public final class StudioConfig {
 
@@ -166,7 +149,11 @@ public final class StudioConfig {
     }
 
     /* =========================================================
-     * 默认配置（浅色主题）
+     * 默认配置（深色主题：黑底白字）
+     *
+     * [保留完整链式] 3 个颜色走 Context 资源，与 Builder 字段初始值
+     * （硬编码 0xFFFFFFFF / 0xFF000000）不同，不能简化成
+     * new Builder().build()。
      * ========================================================= */
     public static StudioConfig defaultConfig(Context ctx) {
         return new Builder()
@@ -264,7 +251,7 @@ public final class StudioConfig {
         }
 
         public Builder diskCacheStrategy(DiskCacheStrategy strategy) {
-            this.diskCacheStrategy = strategy;
+            this.diskCacheStrategy = (strategy == null) ? DiskCacheStrategy.AUTOMATIC : strategy;
             return this;
         }
 
@@ -333,3 +320,4 @@ public final class StudioConfig {
         }
     }
 }
+

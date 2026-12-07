@@ -24,11 +24,9 @@ import com.example.pornhelper.helper.ResHelper;
 
  * 提供默认配置 defaultConfig(Context)，基于暗色主题
  * 支持 copyFrom(PortraitImageConfig) 拷贝已有配置
-
  * ============================================================
  * 使用范例
  * ============================================================
-
  * 1. 默认暗色主题配置：
  * <pre>
  * PortraitImageConfig config = PortraitImageConfig.defaultConfig(context);
@@ -41,8 +39,8 @@ import com.example.pornhelper.helper.ResHelper;
  *         .backgroundRadius(8)
  *         .imageHeight(300)
  *         .imageRoundRadius(6)
- *         .imagePlaceholder(R.drawable.placeholder_portrait)
- *         .imageError(R.drawable.placeholder_portrait)
+ *         .imagePlaceholder(R.drawable.placeholder_actor)
+ *         .imageError(R.drawable.placeholder_actor)
  *         .skipMemoryCache(true)
  *         .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
  *         .build();
@@ -119,6 +117,9 @@ public final class PortraitImageConfig {
 
     /* =========================================================
      * 默认配置（暗色主题）
+     *
+     * [保留完整链式] backgroundColor 走 Context 资源，与 Builder
+     * 字段初始值（0xFFFFFFFF）不同，不能简化成 new Builder().build()。
      * ========================================================= */
     public static PortraitImageConfig defaultConfig(Context ctx) {
         return new Builder()
@@ -198,7 +199,7 @@ public final class PortraitImageConfig {
         }
 
         public Builder diskCacheStrategy(DiskCacheStrategy strategy) {
-            this.diskCacheStrategy = strategy;
+            this.diskCacheStrategy = (strategy == null) ? DiskCacheStrategy.AUTOMATIC : strategy;
             return this;
         }
 
@@ -226,3 +227,4 @@ public final class PortraitImageConfig {
         }
     }
 }
+

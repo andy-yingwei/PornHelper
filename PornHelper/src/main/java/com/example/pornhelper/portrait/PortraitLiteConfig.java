@@ -13,10 +13,8 @@ import com.example.pornhelper.helper.ResHelper;
  * ============================================================
  * PortraitLiteConfig
  * ============================================================
-
  * PortraitLiteAdapter 的配置类（Builder 模式）
  * 控制卡片样式、封面、文字、Glide 策略等全部 UI 与加载参数
-
  * 字段分组：
  *   - 卡片：backgroundColor / backgroundRadius
  *   - 封面：coverHeight / coverRoundRadius / coverPlaceholder / coverError
@@ -27,7 +25,6 @@ import com.example.pornhelper.helper.ResHelper;
  * 支持 copyFrom(PortraitLiteConfig) 拷贝已有配置
 
  * 本类不含任何收藏相关配置
-
  * ============================================================
  * 使用范例
  * ============================================================
@@ -44,8 +41,8 @@ import com.example.pornhelper.helper.ResHelper;
  *         .backgroundRadius(8)
  *         .coverHeight(200)
  *         .coverRoundRadius(12)
- *         .coverPlaceholder(R.drawable.placeholder_portrait)
- *         .coverError(R.drawable.placeholder_portrait)
+ *         .coverPlaceholder(R.drawable.placeholder_actor)
+ *         .coverError(R.drawable.placeholder_actor)
  *         .titleTextSize(18)
  *         .titleTextColor(Color.WHITE)
  *         .infoTextSize(14)
@@ -156,6 +153,9 @@ public final class PortraitLiteConfig {
 
     /* =========================================================
      * 默认配置（暗色主题）
+     *
+     * [保留完整链式] 3 个颜色走 Context 资源，与 Builder 字段初始值
+     * （硬编码）不同，不能简化成 new Builder().build()。
      * ========================================================= */
     public static PortraitLiteConfig defaultConfig(Context ctx) {
         return new Builder()
@@ -271,7 +271,7 @@ public final class PortraitLiteConfig {
         }
 
         public Builder diskCacheStrategy(DiskCacheStrategy strategy) {
-            this.diskCacheStrategy = strategy;
+            this.diskCacheStrategy = (strategy == null) ? DiskCacheStrategy.AUTOMATIC : strategy;
             return this;
         }
 
@@ -304,4 +304,5 @@ public final class PortraitLiteConfig {
         }
     }
 }
+
 

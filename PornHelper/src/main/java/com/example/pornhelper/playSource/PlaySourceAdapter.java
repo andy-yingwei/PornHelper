@@ -45,13 +45,15 @@ import java.util.List;
  * 架构说明：
  * ======================
  * 使用 DiffUtil.ItemCallback + AsyncListDiffer 替代传统 notifyDataSetChanged
- * 其余逻辑与原版完全一致
+ * 做数据差异计算；选中态由 selectedPosition 单独驱动。
 
  * ======================
  * 使用范例：
  * ======================
  * <pre>
  * // 1. 开启日志（可选，建议在 Debug 环境开启）
+ * //    注意：日志受 DebugLog 全局开关 + 本类文件级开关双重控制，
+ * //          若别处未开启全局开关，需先调用 DebugLog.enableLog()。
  * PlaySourceAdapter.enableLog("PlaySource");
  *
  * // 2. 构建配置（所有颜色使用 @ColorInt，尺寸单位见字段注释）
@@ -80,8 +82,8 @@ import java.util.List;
  * // 3. 创建 Adapter（config 为 null 时自动使用默认配置）
  * PlaySourceAdapter adapter = new PlaySourceAdapter(sourceList, cfg);
  *
- * // 4. 设置点击监听
- * adapter.setListener((label, duration, selected, url, pos) -> {
+ * // 4. 设置点击监听（接口是 click(PlaySource, int)，两个参数）
+ * adapter.setListener((playSource, pos) -> {
  *     // 处理点击事件，如切换播放源
  * });
  *
@@ -95,6 +97,8 @@ import java.util.List;
  * // 7. 外部设置选中项
  * adapter.setSelectedPosition(2);
  * </pre>
+ *
+ * ============================================================
  */
 public class PlaySourceAdapter extends RecyclerView.Adapter<PlaySourceAdapter.ViewHolder> {
 
@@ -144,7 +148,7 @@ public class PlaySourceAdapter extends RecyclerView.Adapter<PlaySourceAdapter.Vi
                     if (oldItem.getUrl() != null && newItem.getUrl() != null) {
                         return oldItem.getUrl().equals(newItem.getUrl());
                     }
-                    // url 都为 null 时，回退到对象地址比较
+                    // 任一 url 为 null 时回退到对象地址比较（不是「都为 null」）
                     return oldItem == newItem;
                 }
 
@@ -172,26 +176,14 @@ public class PlaySourceAdapter extends RecyclerView.Adapter<PlaySourceAdapter.Vi
     /**
      * 唯一构造器。config 为 null 时自动使用全套默认 PlaySourceConfig。
      * 内部初始化 AsyncListDiffer 并提交初始数据列表。
-     * selectedPosition 做合法性保护。
+     * selectedPosition 在提交回调里做合法性保护。
      */
     @SuppressLint("NotifyDataSetChanged")
     public PlaySourceAdapter(List<PlaySource> playSourceList, PlaySourceConfig config) {
-        this.config = (config == null) ? new PlaySourceConfig.Builder().build() : config;
+        this.config = (config == null) ? PlaySourceConfig.defaultConfig() : config;
         differ = new AsyncListDiffer<>(this, DIFF_CALLBACK);
 
-        final int initPos; // ← 声明为 final
-        if (playSourceList != null) {
-            int temp = 0;
-            for (int i = 0; i < playSourceList.size(); i++) {
-                if (playSourceList.get(i).isSelected()) {
-                    temp = i;
-                    break;
-                }
-            }
-            initPos = temp; // ← final 只赋值一次
-        } else {
-            initPos = 0;
-        }
+        final int initPos = findSelectedIndex(playSourceList);
 
         List<PlaySource> list = playSourceList == null ? new ArrayList<>() : new ArrayList<>(playSourceList);
         differ.submitList(list, () -> {
@@ -199,15 +191,28 @@ public class PlaySourceAdapter extends RecyclerView.Adapter<PlaySourceAdapter.Vi
             notifyDataSetChanged();
         });
     }
+
+    /** 找第一条 isSelected() 的项作为初始选中下标；没有则返回 0。 */
+    private static int findSelectedIndex(List<PlaySource> list) {
+        if (list == null) return 0;
+        for (int i = 0; i < list.size(); i++) {
+            PlaySource ps = list.get(i);
+            if (ps != null && ps.isSelected()) return i;
+        }
+        return 0;
+    }
+
     /* ==================== ViewHolder ==================== */
 
     /**
      * ViewHolder 持有 item 布局中的各个 View 引用，
-     * 包括 CardView 容器和标签文本 TextView。
+     * 以及由 final config 预先构建好的选中/未选中两套药丸背景。
      */
     public static class ViewHolder extends RecyclerView.ViewHolder {
         CardView item;
         TextView labelView;
+        GradientDrawable unselectedBg;
+        GradientDrawable selectedBg;
 
         ViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -218,85 +223,97 @@ public class PlaySourceAdapter extends RecyclerView.Adapter<PlaySourceAdapter.Vi
 
     /**
      * 创建 ViewHolder，加载 adapter_play_source 布局并实例化 ViewHolder。
+     * 与 position 无关的样式和监听在这里一次性设置。
      */
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        View v = LayoutInflater.from(parent.getContext()).inflate(R.layout.adapter_play_source, parent, false);
-        return new ViewHolder(v);
+        View v = LayoutInflater.from(parent.getContext())
+                .inflate(R.layout.adapter_play_source, parent, false);
+        ViewHolder holder = new ViewHolder(v);
+        applyStaticStyle(parent.getContext(), holder);
+        return holder;
     }
 
-    /* ==================== 绑定数据 ==================== */
-
-    /**
-     * 绑定数据到 ViewHolder。设置 Card 背景圆角、标签文字样式、
-     * 选中态样式（文字色 + 描边）、点击事件等。
-     * 所有逻辑与原版完全一致。
-     */
-    @Override
-    public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        Context ctx = holder.itemView.getContext();
-        PlaySource ps = differ.getCurrentList().get(position);
-
-        // 日志：绑定数据（受全局 + 文件级开关双重控制）
-        if (enabled && DebugLog.isLogEnabled()) {
-            debugLog.d(getClass().getSimpleName() +"绑定数据 位置=" + position + "  数据=" + ps.toLogString());
-        }
-
+    /** config 不可变，这些属性对每个 holder 都相同，无需每次 onBind 重设。 */
+    private void applyStaticStyle(@NonNull Context ctx, @NonNull ViewHolder holder) {
         // ---- Card 背景 / 圆角（容器层，不画描边）----
         holder.item.setCardBackgroundColor(config.itemBackground);
         if (config.itemCornerRadius >= 0) {
             holder.item.setRadius(dp2px(ctx, config.itemCornerRadius));
         }
 
-        // ---- 文字内容 / 大小 ----
-        holder.labelView.setText(ps.getLabel());
+        // ---- 文字大小 ----
         if (config.textSize > 0) {
             holder.labelView.setTextSize(TypedValue.COMPLEX_UNIT_SP, config.textSize);
         }
 
-        // ---- TextView 样式（选中态由 position 决定）----
-        applyLabelStyle(ctx, holder.labelView, position == selectedPosition);
+        // ---- 选中 / 未选中两套药丸背景（每个 holder 各一对，不共享实例）----
+        holder.unselectedBg = makePill(ctx, config.unselectedStrokeColor);
+        holder.selectedBg = makePill(ctx, config.selectedStrokeColor);
 
         // ---- 点击：更新选中序号 ----
-        holder.item.setClickable(true);
+        // setOnClickListener 会自动 setClickable(true)，不再显式调用
         holder.item.setOnClickListener(v -> {
             int pos = holder.getBindingAdapterPosition();
+            // [必修] 先判有效位置再取对象，避免 pos == -1 时 get(-1) 崩溃
+            if (pos == RecyclerView.NO_POSITION || pos >= differ.getCurrentList().size()) {
+                return;
+            }
             PlaySource playSource = differ.getCurrentList().get(pos);
-            if (pos == RecyclerView.NO_POSITION) return;
             // 日志：点击事件
             if (enabled && DebugLog.isLogEnabled()) {
-                debugLog.d(getClass().getSimpleName() +"点击了 位置=" + pos + "  数据=" + playSource.toLogString());
+                debugLog.d(getClass().getSimpleName() + "点击了 位置=" + pos
+                        + "  数据=" + playSource.toLogString());
             }
-
             setSelectedPositionInner(pos);
         });
+    }
+
+    /** 构造一个药丸 GradientDrawable：透明底 + 描边 + 999dp 圆角。 */
+    private GradientDrawable makePill(Context ctx, int strokeColor) {
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.RECTANGLE);
+        d.setColor(0x00000000); // 透明底
+        d.setStroke(dp2px(ctx, config.strokeWidth), strokeColor);
+        d.setCornerRadius(dp2px(ctx, 999)); // 药丸：固定 999dp
+        return d;
+    }
+
+    /* ==================== 绑定数据 ==================== */
+
+    /**
+     * 绑定数据到 ViewHolder。只处理与 position 相关的内容：
+     * 标签文字、选中态文字色与描边背景。
+     */
+    @Override
+    public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
+        PlaySource ps = differ.getCurrentList().get(position);
+
+        // 日志：绑定数据（受全局 + 文件级开关双重控制）
+        if (enabled && DebugLog.isLogEnabled()) {
+            debugLog.d(getClass().getSimpleName() + "绑定数据 位置=" + position
+                    + "  数据=" + ps.toLogString());
+        }
+
+        // ---- 文字内容 ----
+        holder.labelView.setText(ps.getLabel());
+
+        // ---- 选中态样式（由 position == selectedPosition 决定）----
+        applyLabelStyle(holder, position == selectedPosition);
     }
 
     /**
      * TextView 样式合并：
      * 优先级：Config > XML 默认（bg_pill_outline 药丸）
      * 选中 / 未选：文字色 + 描边色来自 PlaySourceConfig
-     * 药丸圆角固定 999dp
+     * 药丸背景由 applyStaticStyle() 预先构建好，这里只做二选一。
      */
-    private void applyLabelStyle(Context ctx, TextView tv, boolean selected) {
-
-        // 文字色
-        tv.setTextColor(
+    private void applyLabelStyle(@NonNull ViewHolder holder, boolean selected) {
+        holder.labelView.setTextColor(
                 selected ? config.selectedTextColor : config.unselectedTextColor
         );
-
-        // TextView 背景 + 描边（纯 GradientDrawable）
-        GradientDrawable d = new GradientDrawable();
-        d.setShape(GradientDrawable.RECTANGLE);
-        d.setColor(0x00000000); // 透明底
-        d.setStroke(
-                dp2px(ctx, config.strokeWidth),
-                selected ? config.selectedStrokeColor : config.unselectedStrokeColor
-        );
-        // 药丸：和 bg_pill_outline.xml 完全一致
-        d.setCornerRadius(dp2px(ctx, 999));
-        tv.setBackground(d);
+        holder.labelView.setBackground(selected ? holder.selectedBg : holder.unselectedBg);
     }
 
     /**
@@ -326,21 +343,25 @@ public class PlaySourceAdapter extends RecyclerView.Adapter<PlaySourceAdapter.Vi
     /**
      * 内部统一入口，处理选中态切换、刷新和回调分发。
      * 同一位置时仍保证 UI 正确并触发回调（覆盖首次绑定场景）。
+     * 列表为空 / 下标无效时不刷新、不回调，也不取列表元素，避免崩溃。
      */
     private void setSelectedPositionInner(int pos) {
+        List<PlaySource> current = differ.getCurrentList();
         int target = safePosition(pos);
+        boolean valid = target >= 0 && target < current.size();
+
         if (target == selectedPosition) {
-            notifyItemChanged(target);  // 只刷新当前项
-            dispatchClick(differ.getCurrentList().get(target), target);
+            if (valid) notifyItemChanged(target);  // 只刷新当前项
+            dispatchClick(valid ? current.get(target) : null, target);
             return;
         }
 
         int old = selectedPosition;
         selectedPosition = target;
 
-        notifyItemChanged(old);
-        notifyItemChanged(selectedPosition);
-        dispatchClick(differ.getCurrentList().get(selectedPosition), selectedPosition);
+        if (old >= 0 && old < current.size()) notifyItemChanged(old);
+        if (valid) notifyItemChanged(selectedPosition);
+        dispatchClick(valid ? current.get(selectedPosition) : null, selectedPosition);
     }
 
     /**
@@ -367,16 +388,7 @@ public class PlaySourceAdapter extends RecyclerView.Adapter<PlaySourceAdapter.Vi
     @SuppressLint("NotifyDataSetChanged")
     public void updateData(List<PlaySource> list) {
         List<PlaySource> newList = list == null ? new ArrayList<>() : new ArrayList<>(list);
-
-        final int initPos;
-        int temp = 0;
-        for (int i = 0; i < newList.size(); i++) {
-            if (newList.get(i).isSelected()) {
-                temp = i;
-                break;
-            }
-        }
-        initPos = temp;
+        final int initPos = findSelectedIndex(newList);
 
         differ.submitList(newList, () -> {
             this.selectedPosition = safePosition(initPos);

@@ -1,6 +1,5 @@
 package com.example.pornhelper.magnet;
 
-import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
@@ -34,6 +33,8 @@ import java.util.List;
  * ======================
  * <pre>
  * // 1. 开启日志（可选，建议在 Debug 环境开启）
+ * //    注意：日志受 DebugLog 全局开关 + 本类文件级开关双重控制，
+ * //          若别处未开启全局开关，需先调用 DebugLog.enableLog()。
  * MagnetAdapter.enableLog("Magnet");
  *
  * // 2. 构建配置（所有颜色使用 @ColorInt，尺寸单位见字段注释）
@@ -62,18 +63,19 @@ import java.util.List;
  * // 3. 创建 Adapter（config 为 null 时自动使用默认配置）
  * MagnetAdapter adapter = new MagnetAdapter(magnetList, cfg);
  *
- * // 4. 设置点击监听
- * adapter.setListener((title, fileSize, downloads, url, pos) -> {
+ * // 4. 设置点击监听（接口是 click(Magnet, int)，两个参数）
+ * adapter.setListener((magnet, pos) -> {
  *     // 处理点击事件，如复制磁力链接
  * });
  *
  * // 5. 绑定到 RecyclerView
  * recyclerView.setAdapter(adapter);
  *
- * // 6. 数据更新（全量 / 单条，DiffUtil 自动计算差异并局部刷新）
+ * // 6. 数据更新（全量，DiffUtil 自动计算差异并局部刷新）
  * adapter.updateData(newList);
- * adapter.refreshPositionData(position);
  * </pre>
+ *
+ * ============================================================
  */
 public class MagnetAdapter extends RecyclerView.Adapter<MagnetAdapter.ViewHolder> {
 
@@ -123,7 +125,7 @@ public class MagnetAdapter extends RecyclerView.Adapter<MagnetAdapter.ViewHolder
                     if (oldItem.getUrl() != null) {
                         return oldItem.getUrl().equals(newItem.getUrl());
                     }
-                    // url 都为 null 时，回退到 equals 或对象地址比较
+                    // old url 为 null 时回退到 equals（5 字段全比），不是地址比较
                     return oldItem.equals(newItem);
                 }
 
@@ -150,7 +152,7 @@ public class MagnetAdapter extends RecyclerView.Adapter<MagnetAdapter.ViewHolder
      * 内部初始化 AsyncListDiffer 并提交初始数据列表。
      */
     public MagnetAdapter(List<Magnet> magnetList, MagnetConfig config) {
-        this.config = (config == null) ? new MagnetConfig.Builder().build() : config;
+        this.config = (config == null) ? MagnetConfig.defaultConfig() : config;
         differ = new AsyncListDiffer<>(this, DIFF_CALLBACK);
         differ.submitList(magnetList == null ? new ArrayList<>() : new ArrayList<>(magnetList));
     }
@@ -178,28 +180,54 @@ public class MagnetAdapter extends RecyclerView.Adapter<MagnetAdapter.ViewHolder
 
     /**
      * 创建 ViewHolder，加载 adapter_magnet 布局并实例化 ViewHolder。
+     * 由 final config 驱动、与 position 无关的样式在这里一次性设置。
      */
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         View view = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.adapter_magnet, parent, false);
-        return new ViewHolder(view);
+        ViewHolder holder = new ViewHolder(view);
+        applyStaticStyle(parent.getContext(), holder);
+        return holder;
+    }
+
+    /** config 不可变，这些属性对每个 holder 都相同，无需每次 onBind 重设。 */
+    private void applyStaticStyle(@NonNull Context ctx, @NonNull ViewHolder holder) {
+        // Card 背景 / 圆角
+        holder.itemView.setCardBackgroundColor(config.itemBackground);
+        holder.itemView.setRadius(dp2px(ctx, config.itemCornerRadius));
+
+        // 标题
+        holder.titleView.setTextColor(config.titleTextColor);
+        holder.titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, config.titleTextSize);
+
+        // 副信息
+        holder.infoView.setTextColor(config.infoTextColor);
+        holder.infoView.setTextSize(TypedValue.COMPLEX_UNIT_SP, config.infoTextSize);
+
+        // 磁力药丸
+        holder.magnetTextView.setTextColor(config.magnetTextColor);
+        holder.magnetTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, config.magnetTextSize);
+        // 依赖 adapter_magnet.xml 的 @drawable/bg_pill_outline 运行时
+        // 确实是 GradientDrawable；该资源文件未提供，保持原判断不猜。
+        if (holder.magnetTextView.getBackground() instanceof GradientDrawable gd) {
+            gd.setStroke(dp2px(ctx, config.pillStrokeWidth), config.pillStrokeColor);
+        }
     }
 
     /**
-     * 绑定数据到 ViewHolder。设置标题、副信息拼接显示、
-     * Card 背景圆角、文字样式、磁力药丸描边、点击事件等。
-     * 所有逻辑与原版完全一致。
+     * 绑定数据到 ViewHolder。只处理与 position 相关的内容：
+     * 标题、副信息拼接显示与显隐、点击监听。
      */
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        Context ctx = holder.itemView.getContext();
         Magnet magnet = differ.getCurrentList().get(position);
 
-        // 日志：绑定数据
+        // 日志：绑定数据（Magnet 未覆盖 toString()，必须用 toLogString）
         if (enabled && DebugLog.isLogEnabled()) {
-            debugLog.d(getClass().getSimpleName() +"绑定数据 位置=" + position + "  数据=" + magnet.toString());
+            debugLog.d(getClass().getSimpleName() + "绑定数据 位置=" + position
+                    + "  数据=" + magnet.toLogString());
         }
 
         // ---------------- 文本绑定 ----------------
@@ -229,35 +257,22 @@ public class MagnetAdapter extends RecyclerView.Adapter<MagnetAdapter.ViewHolder
             holder.infoView.setText(sb.toString());
         }
 
-        holder.magnetTextView.setText(R.string.magnet_text);
-
-        // ---------------- Card 背景 / 圆角 ----------------
-        holder.itemView.setCardBackgroundColor(config.itemBackground);
-        holder.itemView.setRadius(dp2px(ctx, config.itemCornerRadius));
-
-        // ---------------- 标题 ----------------
-        holder.titleView.setTextColor(config.titleTextColor);
-        holder.titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, config.titleTextSize);
-
-        // ---------------- 副信息样式 ----------------
-        holder.infoView.setTextColor(config.infoTextColor);
-        holder.infoView.setTextSize(TypedValue.COMPLEX_UNIT_SP, config.infoTextSize);
-
-        // ---------------- 磁力药丸 ----------------
-        holder.magnetTextView.setTextColor(config.magnetTextColor);
-        holder.magnetTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, config.magnetTextSize);
-        if (holder.magnetTextView.getBackground() instanceof GradientDrawable gd) {
-            gd.setStroke(dp2px(ctx, config.pillStrokeWidth), config.pillStrokeColor);
-        }
+        // 药丸文字由 adapter_magnet.xml 的 android:text 提供，不再重复 setText
 
         // ---------------- 点击 ----------------
         holder.magnetTextView.setOnClickListener(v -> {
             int pos = holder.getBindingAdapterPosition();
+            // [必修] 先判有效位置再取对象：pos == -1 或异步提交期间
+            // 列表已收缩时，直接 get(pos) 会抛 IndexOutOfBoundsException
+            if (pos == RecyclerView.NO_POSITION || pos >= differ.getCurrentList().size()) {
+                return;
+            }
             Magnet mag = differ.getCurrentList().get(pos);
             if (enabled && DebugLog.isLogEnabled()) {
-                debugLog.d(getClass().getSimpleName() +"点击了 位置=" + pos + "  数据=" + mag.toLogString());
+                debugLog.d(getClass().getSimpleName() + "点击了 位置=" + pos
+                        + "  数据=" + mag.toLogString());
             }
-            if (pos != RecyclerView.NO_POSITION && itemListener != null) {
+            if (itemListener != null) {
                 itemListener.click(mag, pos);
             }
         });
@@ -277,7 +292,6 @@ public class MagnetAdapter extends RecyclerView.Adapter<MagnetAdapter.ViewHolder
      * 更新全部数据。通过 AsyncListDiffer.submitList 提交新列表，
      * DiffUtil 自动计算差异并局部刷新，无需手动调用 notifyDataSetChanged。
      */
-    @SuppressLint("NotifyDataSetChanged")
     public void updateData(List<Magnet> list) {
         differ.submitList(list == null ? new ArrayList<>() : new ArrayList<>(list));
     }

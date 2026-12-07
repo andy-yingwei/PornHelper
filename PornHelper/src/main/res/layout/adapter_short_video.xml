@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000">
+
+    <!-- ============================================================
+         播放器：唯一的视频承载层
+         surface_view          官方对视频应用的推荐值
+         use_controller        false，不开自带控制栏
+         artwork_display_mode  fill，首帧封面由 PlayerView 内置 artwork 层承载
+         resize_mode           fit = 安全初值：横屏等比留黑。
+                               ★ 运行时由 PlaybackController 按 VideoSize 动态切成
+                                 FIT（横屏/方形）或 ZOOM（竖屏铺满），不要写死 fill。
+         keep_content...       false，切页不保留上一帧，避免横屏旧画面残留
+                               造成"方向没切过来"的错觉；artwork 层会接管遮黑
+         ============================================================ -->
+    <androidx.media3.ui.PlayerView
+        android:id="@+id/playerView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_gravity="center"
+        app:use_controller="false"
+        app:surface_type="surface_view"
+        app:artwork_display_mode="fill"
+        app:resize_mode="fit"
+        app:keep_content_on_player_reset="false" />
+
+    <!-- 上下渐变遮罩：Adapter 按 config.showGradientMask 用 GradientDrawable 生成背景 -->
+    <View
+        android:id="@+id/gradientTop"
+        android:layout_width="match_parent"
+        android:layout_height="120dp"
+        android:layout_gravity="top"
+        android:visibility="gone" />
+
+    <View
+        android:id="@+id/gradientBottom"
+        android:layout_width="match_parent"
+        android:layout_height="120dp"
+        android:layout_gravity="bottom"
+        android:visibility="gone" />
+
+    <!-- ============================================================
+         右侧动作栏：5 个平级同构直接子容器，XML 不写 marginTop，
+         间距由 Adapter 按当前可见序列注入，隐藏上方项下方自动顶上来
+         ============================================================ -->
+    <LinearLayout
+        android:id="@+id/layoutRightActions"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end|bottom"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <LinearLayout
+            android:id="@+id/layoutAvatar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:orientation="vertical"
+            android:gravity="center_horizontal">
+
+            <ImageView
+                android:id="@+id/ivAvatar"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/layoutLike"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:orientation="vertical"
+            android:gravity="center_horizontal">
+
+            <ImageView
+                android:id="@+id/ivLike"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+
+            <TextView
+                android:id="@+id/tvLikeCount"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/layoutComment"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:orientation="vertical"
+            android:gravity="center_horizontal">
+
+            <ImageView
+                android:id="@+id/ivComment"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+
+            <TextView
+                android:id="@+id/tvCommentCount"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/layoutFavorite"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:orientation="vertical"
+            android:gravity="center_horizontal">
+
+            <ImageView
+                android:id="@+id/ivFavorite"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+
+            <TextView
+                android:id="@+id/tvFavoriteCount"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/layoutShare"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:orientation="vertical"
+            android:gravity="center_horizontal">
+
+            <ImageView
+                android:id="@+id/ivShare"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+    </LinearLayout>
+
+    <!-- 左下信息区：marginEnd 是给右栏留宽的结构约定；marginBottom 由 config.bottomInsetDp 注入 -->
+    <LinearLayout
+        android:id="@+id/layoutLeftInfo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:orientation="vertical"
+        android:padding="16dp"
+        android:layout_marginEnd="80dp">
+
+        <TextView
+            android:id="@+id/tvAuthorName"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:maxLines="1"
+            android:ellipsize="end" />
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/chipGroupTags"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            app:chipSpacingHorizontal="6dp"
+            app:chipSpacingVertical="4dp" />
+
+    </LinearLayout>
+
+    <!-- 进度条上方的时长文字：当前时间 / 总时长。
+         样式（色/字号/边距）与显隐全部由 ShortViewConfig 在 applyProgressHost() 注入，
+         这里只给结构初值；横屏自动隐藏时 Adapter.hideOverlayUi() 会一起 GONE。 -->
+    <TextView
+        android:id="@+id/tvDuration"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="44dp"
+        android:singleLine="true"
+        android:visibility="gone" />
+
+    <!-- 进度触摸区：空容器，Adapter 在 onCreateViewHolder 注入 VideoProgressView -->
+    <FrameLayout
+        android:id="@+id/progressHost"
+        android:layout_width="match_parent"
+        android:layout_height="36dp"
+        android:layout_gravity="bottom"
+        android:clickable="false"
+        android:focusable="false" />
+
+</FrameLayout>

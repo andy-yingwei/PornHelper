@@ -61,7 +61,7 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:scaleType="fitCenter"
             android:tint="@color/favorite"
-            android:src="@drawable/ic_star"
+            android:src="@drawable/ic_star1"
             android:contentDescription="@string/image_describe" />
 
         <!-- 下载（ImageButton） -->

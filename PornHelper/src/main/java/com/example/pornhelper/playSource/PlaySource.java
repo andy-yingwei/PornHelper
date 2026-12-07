@@ -167,7 +167,7 @@ public class PlaySource implements Parcelable {
                 && Objects.equals(url, other.url);
     }
 
-    // ==================== equals / hashCode / toString ====================
+    // ==================== equals / hashCode ====================
 
     @Override
     public boolean equals(Object o) {

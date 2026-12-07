@@ -32,8 +32,8 @@ import java.util.ArrayList;
  *     }
 
  * ② 在需要调试的地方开 FavoriteStudioDAO 日志（可指定 tag）：
- *     FavoriteStudioDAO.enableLog("FavoriteStudioDAO");
  *     FavoriteStudioDAO.enableLog("DB_Studio");
+ *     （每次调用会替换 tag，只需调一次）
 
  * ③ 业务代码里正常调用（不需要关心日志）：
  *     boolean exists = FavoriteStudioDAO.existsByName("片商A");
@@ -62,14 +62,14 @@ import java.util.ArrayList;
  * ======================
  * - DebugLog.isLogEnabled() == true
  * - FavoriteStudioDAO.enabled == true
- * - 业务方法中调用了 debugLog.d(...) / debugLog.e(...)
+ * - 业务方法中调用了 debugLog.d(...) / debugLog.e(...) / debugLog.w(...)
 
  * ======================
  * 返回约定：
  * ======================
- * boolean -> true=命中/成功, false=未命中/已存在/失败/异常
+ * boolean -> true=命中/成功, false=未命中/已存在/参数为空/失败/异常
  * List    -> 查到的结果列表；异常或查不到返回空 ArrayList（不返回 null）
- * int     -> 实际删除行数；异常返回 0
+ * void    -> deleteByName / deleteByUrl：删除行数只写日志，不返回给调用方
  */
 public class FavoriteStudioDAO {
 
@@ -104,34 +104,47 @@ public class FavoriteStudioDAO {
 
 
     /**
-     * 判断 FavoriteActorDAO 日志是否允许打印
+     * 判断 FavoriteStudioDAO 日志是否允许打印
      * 需同时满足：
      * - DebugLog 全局开关
-     * - FavoriteActorDAO 文件级开关
+     * - FavoriteStudioDAO 文件级开关
      */
     public static boolean isLogEnabled() {
         return enabled && DebugLog.isLogEnabled();
     }
 
+    // ==================== 内部工具 ====================
+
+    /** 安全 trim，null 返回 null；避免把 null / 全空格拼进 SQL 的 where 条件。 */
+    private static String safeTrim(String s) {
+        return s != null ? s.trim() : null;
+    }
+
     // ==================== 是否存在 ====================
 
     /**
-     * 是否存在指定 url
+     * 是否存在指定 url（按 trim 后的值精确匹配）
      * @param url 片商主页地址
-     * @return true=存在, false=不存在 / 参数为空 / 异常
+     * @return true=存在, false=不存在 / 参数为 null 或全空格 / 异常
      * 日志：
      * - FavoriteStudio数据表  url存在 url=xxx
      * - FavoriteStudio数据表  url不存在 url=xxx
+     * - 参数为空：FavoriteStudio数据表  按url判断存在性跳过：url为空
      * - 异常：FavoriteStudio数据表  按url判断存在性异常
      */
     public static boolean existsByUrl(String url) {
+        String trimmed = safeTrim(url);
+        if (trimmed == null || trimmed.isEmpty()) {
+            if (isLogEnabled()) debugLog.w("FavoriteStudio数据表  按url判断存在性跳过：url为空");
+            return false;
+        }
         try {
-            FavoriteStudio s = LitePal.where("url = ?", url).findFirst(FavoriteStudio.class);
+            FavoriteStudio s = LitePal.where("url = ?", trimmed).findFirst(FavoriteStudio.class);
             if (s != null) {
-                if (isLogEnabled()) debugLog.d("FavoriteStudio数据表  url存在 url=" + url);
+                if (isLogEnabled()) debugLog.d("FavoriteStudio数据表  url存在 url=" + trimmed);
                 return true;
             }
-            if (isLogEnabled()) debugLog.d("FavoriteStudio数据表  url不存在 url=" + url);
+            if (isLogEnabled()) debugLog.d("FavoriteStudio数据表  url不存在 url=" + trimmed);
             return false;
         } catch (Exception e) {
             if (isLogEnabled()) debugLog.e("FavoriteStudio数据表  按url判断存在性异常", e);
@@ -140,22 +153,28 @@ public class FavoriteStudioDAO {
     }
 
     /**
-     * 是否存在指定姓名（片商名称）
+     * 是否存在指定姓名（片商名称，按 trim 后的值精确匹配）
      * @param name 片商名称
-     * @return true=存在, false=不存在 / 参数为空 / 异常
+     * @return true=存在, false=不存在 / 参数为 null 或全空格 / 异常
      * 日志：
      * - FavoriteStudio数据表  姓名存在 name=xxx
      * - FavoriteStudio数据表  姓名不存在 name=xxx
+     * - 参数为空：FavoriteStudio数据表  按姓名判断存在性跳过：name为空
      * - 异常：FavoriteStudio数据表  按姓名判断存在性异常
      */
     public static boolean existsByName(String name) {
+        String trimmed = safeTrim(name);
+        if (trimmed == null || trimmed.isEmpty()) {
+            if (isLogEnabled()) debugLog.w("FavoriteStudio数据表  按姓名判断存在性跳过：name为空");
+            return false;
+        }
         try {
-            FavoriteStudio s = LitePal.where("name = ?", name).findFirst(FavoriteStudio.class);
+            FavoriteStudio s = LitePal.where("name = ?", trimmed).findFirst(FavoriteStudio.class);
             if (s != null) {
-                if (isLogEnabled()) debugLog.d("FavoriteStudio数据表  姓名存在 name=" + name);
+                if (isLogEnabled()) debugLog.d("FavoriteStudio数据表  姓名存在 name=" + trimmed);
                 return true;
             }
-            if (isLogEnabled()) debugLog.d("FavoriteStudio数据表  姓名不存在 name=" + name);
+            if (isLogEnabled()) debugLog.d("FavoriteStudio数据表  姓名不存在 name=" + trimmed);
             return false;
         } catch (Exception e) {
             if (isLogEnabled()) debugLog.e("FavoriteStudio数据表  按姓名判断存在性异常", e);
@@ -189,20 +208,26 @@ public class FavoriteStudioDAO {
     // ==================== 模糊查询 ====================
 
     /**
-     * 按片商名称模糊查询
-     * @param keyword 名称关键字（前后拼 %）
-     * @return 命中列表；无命中或异常返回空 ArrayList
+     * 按片商名称模糊查询（keyword 先 trim，再前后拼 %）
+     * @param keyword 名称关键字
+     * @return 命中列表；无命中 / 参数为 null 或全空格 / 异常返回空 ArrayList
      * 日志：
      * - FavoriteStudio数据表  模糊查询姓名 命中数量=x keyword=xxx
+     * - 参数为空：FavoriteStudio数据表  模糊查询跳过：keyword为空
      * - 异常：FavoriteStudio数据表  模糊查询异常
      */
     public static List<FavoriteStudio> findByNameLike(String keyword) {
+        String trimmed = safeTrim(keyword);
+        if (trimmed == null || trimmed.isEmpty()) {
+            if (isLogEnabled()) debugLog.w("FavoriteStudio数据表  模糊查询跳过：keyword为空");
+            return new ArrayList<>();
+        }
         try {
             List<FavoriteStudio> list =
-                    LitePal.where("name like ?", "%" + keyword + "%").find(FavoriteStudio.class);
+                    LitePal.where("name like ?", "%" + trimmed + "%").find(FavoriteStudio.class);
             if (isLogEnabled()) {
                 debugLog.d("FavoriteStudio数据表  模糊查询姓名 命中数量="
-                        + (list != null ? list.size() : 0) + " keyword=" + keyword);
+                        + (list != null ? list.size() : 0) + " keyword=" + trimmed);
             }
             return list != null ? list : new ArrayList<>();
         } catch (Exception e) {
@@ -215,29 +240,38 @@ public class FavoriteStudioDAO {
 
     /**
      * 插入片商（姓名已存在则跳过）
+     * 按 trim 后的 name 去重，并在 save 前把 trim 值写回 studio，
+     * 保证「查询值」与「入库值」一致。
      * @param studio FavoriteStudio 对象（非 null）
-     * @return true=首次插入成功, false=姓名已存在/studio为null/失败/异常
+     * @return true=首次插入成功, false=姓名已存在/studio为null/name为空/失败/异常
      * 日志：
      * - FavoriteStudio数据表  姓名已存在跳过插入 name=xxx
      * - FavoriteStudio数据表  插入成功 name=xxx
      * - FavoriteStudio数据表  插入失败
+     * - name 为空：FavoriteStudio数据表  插入跳过：name为空
      * - 异常：FavoriteStudio数据表  插入(按姓名去重)异常
      */
     public static boolean insertIfNameNotExists(FavoriteStudio studio) {
         if (studio == null) return false;
-        if (existsByName(studio.getName())) {
+        String name = safeTrim(studio.getName());
+        if (name == null || name.isEmpty()) {
+            if (isLogEnabled()) debugLog.w("FavoriteStudio数据表  插入跳过：name为空");
+            return false;
+        }
+        if (existsByName(name)) {
             if (isLogEnabled()) {
-                debugLog.d("FavoriteStudio数据表  姓名已存在跳过插入 name=" + studio.getName());
+                debugLog.d("FavoriteStudio数据表  姓名已存在跳过插入 name=" + name);
             }
             return false;
         }
         try {
+            studio.setName(name); // 统一 trim 后的值，与 Actor 版 setName(name) 对齐
             boolean ok = studio.save();
             if (isLogEnabled()) {
                 if (ok) {
-                    debugLog.d("FavoriteStudio数据表  插入成功 name=" + studio.getName());
+                    debugLog.d("FavoriteStudio数据表  插入成功 name=" + name);
                 } else {
-                    debugLog.e("FavoriteStudio数据表  插入失败 name=" + studio.getName(), null);
+                    debugLog.e("FavoriteStudio数据表  插入失败 name=" + name, null);
                 }
             }
             return ok;
@@ -249,6 +283,12 @@ public class FavoriteStudioDAO {
 
     /**
      * 插入片商（url 已存在则跳过）
+
+     * [严格对齐 FavoriteActorDAO] 基准里这个方法没有 safeTrim / 空值守卫 /
+     * setUrl，故此处保持原样，不擅自补 trim。若日后要收口那一处不对称，
+     * 可在此处同样取 String url = safeTrim(studio.getUrl()); 并
+     * studio.setUrl(url);，同时把三处日志的 studio.getUrl() 换成 url。
+     *
      * @param studio FavoriteStudio 对象（非 null）
      * @return true=首次插入成功, false=url已存在/studio为null/失败/异常
      * 日志：
@@ -284,17 +324,22 @@ public class FavoriteStudioDAO {
     // ==================== 删除 ====================
 
     /**
-     * 按姓名删除
-     * @param name 片商名称（精确匹配）
+     * 按姓名删除（按 trim 后的值精确匹配）
+     * @param name 片商名称；null 或全空格时直接跳过
      */
     public static void deleteByName(String name) {
+        String trimmed = safeTrim(name);
+        if (trimmed == null || trimmed.isEmpty()) {
+            if (isLogEnabled()) debugLog.w("FavoriteStudio数据表  按姓名删除跳过：name为空");
+            return;
+        }
         try {
-            int rows = LitePal.deleteAll(FavoriteStudio.class, "name = ?", name);
+            int rows = LitePal.deleteAll(FavoriteStudio.class, "name = ?", trimmed);
             if (isLogEnabled()) {
                 if (rows == 0) {
-                    debugLog.e("FavoriteStudio数据表删除失败  未找到name=" + name+"对应记录 " ,null);
+                    debugLog.e("FavoriteStudio数据表删除失败  未找到name=" + trimmed + "对应记录 ", null);
                 } else {
-                    debugLog.d("FavoriteStudio数据表删除成功  按姓名="+name+"删除成功 行数=" + rows);
+                    debugLog.d("FavoriteStudio数据表删除成功  按姓名=" + trimmed + "删除成功 行数=" + rows);
                 }
             }
         } catch (Exception e) {
@@ -303,17 +348,24 @@ public class FavoriteStudioDAO {
     }
 
     /**
-     * 按 url 删除
-     * @param url url（精确匹配）
+     * 按 url 删除（按 trim 后的值精确匹配）
+     * 本文件签名是 void，删除行数只写日志；与 FavoriteActorDAO 的
+     * int deleteByUrl 不同，签名保持不变。
+     * @param url url；null 或全空格时直接跳过
      */
     public static void deleteByUrl(String url) {
+        String trimmed = safeTrim(url);
+        if (trimmed == null || trimmed.isEmpty()) {
+            if (isLogEnabled()) debugLog.w("FavoriteStudio数据表  按url删除跳过：url为空");
+            return;
+        }
         try {
-            int rows = LitePal.deleteAll(FavoriteStudio.class, "url = ?", url);
+            int rows = LitePal.deleteAll(FavoriteStudio.class, "url = ?", trimmed);
             if (isLogEnabled()) {
                 if (rows == 0) {
-                    debugLog.e("FavoriteStudio数据表删除失败  未找到url=" + url+"对应记录 " ,null);
+                    debugLog.e("FavoriteStudio数据表删除失败  未找到url=" + trimmed + "对应记录 ", null);
                 } else {
-                    debugLog.d("FavoriteStudio数据表删除成功  按url="+url+"删除成功 行数=" + rows);
+                    debugLog.d("FavoriteStudio数据表删除成功  按url=" + trimmed + "删除成功 行数=" + rows);
                 }
             }
         } catch (Exception e) {
@@ -321,3 +373,4 @@ public class FavoriteStudioDAO {
         }
     }
 }
+

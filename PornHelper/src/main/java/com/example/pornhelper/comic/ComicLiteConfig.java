@@ -25,13 +25,12 @@ import com.example.pornhelper.helper.ResHelper;
 
  * 提供默认配置 defaultConfig(Context)，基于暗色主题
  * 支持 copyFrom(ComicLiteConfig) 拷贝已有配置
-
- * 本类不含任何收藏相关配置
+ * 本类不含任何收藏相关配置，也不含 AES / Cookie / Header 鉴权参数
+ * （鉴权由 ComicLiteAdapter 的 setter 注入并转发 TripleImageLoader）
 
  * ============================================================
  * 使用范例
  * ============================================================
-
  * 1. 默认暗色主题配置：
  * <pre>
  * ComicLiteConfig config = ComicLiteConfig.defaultConfig(context);
@@ -44,8 +43,8 @@ import com.example.pornhelper.helper.ResHelper;
  *         .backgroundRadius(8)
  *         .coverHeight(220)
  *         .coverRoundRadius(12)
- *         .coverPlaceholder(R.drawable.placeholder_comic)
- *         .coverError(R.drawable.placeholder_comic)
+ *         .coverPlaceholder(R.drawable.placeholder_actor)
+ *         .coverError(R.drawable.placeholder_actor)
  *         .titleTextSize(16)
  *         .titleTextColor(Color.WHITE)
  *         .infoTextSize(12)
@@ -271,7 +270,7 @@ public final class ComicLiteConfig {
         }
 
         public Builder diskCacheStrategy(DiskCacheStrategy strategy) {
-            this.diskCacheStrategy = strategy;
+            this.diskCacheStrategy = (strategy == null) ? DiskCacheStrategy.AUTOMATIC : strategy;
             return this;
         }
 

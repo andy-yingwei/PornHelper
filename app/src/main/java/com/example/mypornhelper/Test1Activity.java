@@ -10,7 +10,6 @@ import com.example.pornhelper.actor.ActorProfileConfig;
 import com.example.pornhelper.actor.ActorProfileView;
 import com.example.pornhelper.cast.*;
 import com.example.pornhelper.dao.FavoriteActorDAO;
-import com.example.pornhelper.helper.*;
 import com.example.pornhelper.magnet.Magnet;
 import com.example.pornhelper.playSource.PlaySource;
 import com.example.pornhelper.tag.Tag;
@@ -46,7 +45,6 @@ public class Test1Activity extends AppCompatActivity{
         );
         actorProfileView.setData(new ActorProfile(
                 new ActorLite("", "波多野结衣", COVER, "198部", "23190次", "87%", "", true, ""),
-                null,
                 "女",
                 "28岁",
                 "167cm",

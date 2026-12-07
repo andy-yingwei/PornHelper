@@ -17,15 +17,9 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.bumptech.glide.Glide;
-import com.bumptech.glide.load.resource.bitmap.CenterCrop;
-import com.bumptech.glide.load.resource.bitmap.RoundedCorners;
-import com.bumptech.glide.request.RequestOptions;
-import com.example.glidehelper.AesOption;
-import com.example.glidehelper.ImageLoader;
-import com.example.glidehelper.LoadOption;
 import com.example.pornhelper.R;
 import com.example.pornhelper.helper.DebugLog;
+import com.example.pornhelper.helper.TripleImageLoader;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,104 +27,14 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * ============================================================
- * ActorLiteAdapter
- * ============================================================
-
- * ActorLite 列表适配器（ListAdapter + DiffUtil）
- * 支持卡片样式、头像加载（普通 / AES / Cookie-Header 三路分支）、
- * 名称显示、信息条（videoCount / views / rating / rank）、
- * 收藏图标、点击回调
-
- * 功能覆盖：
- *   - 卡片背景色、圆角
- *   - 头像加载三路分支（AES > Cookie/Header > 普通）
- *   - 名称文字样式
- *   - 信息条动态管理（favorite 标签跳过，TextView 复用/新建/隐藏）
- *   - 点击回调（OnItemClickListener）
-
- * 鉴权参数运行时互斥切换：
- *   - setAesKeyIv()        → AES 模式
- *   - setCookiesHeaders()  → Cookie/Header 模式
- *   - clearAuthParams()    → 普通模式
-
- * 布局：
- *   - R.layout.adapter_actor_lite（无头像布局）
- *   - 通过 setWithAvatar(boolean) 控制头像显隐
-
- * 日志：
- *   - 实例级 DebugLog + enabled 开关
- *   - 中文打印，格式对齐 FilmStudioAdapter
-
- * ============================================================
- * 使用范例
- * ============================================================
-
- * 1. 普通模式（无鉴权）：
- * <pre>
- * List<ActorLite> list = new ArrayList<>();
- * ActorLiteConfig config = ActorLiteConfig.defaultConfig(context);
- *
- * ActorLiteAdapter adapter = new ActorLiteAdapter(list, config);
- * adapter.setOnItemClickListener((item, position) -> {
- *     // 处理点击
- * });
- * recyclerView.setAdapter(adapter);
- *
- * // 更新数据
- * adapter.updateData(newList);
- * </pre>
- *
- * 2. AES 模式：
- * <pre>
- * ActorLiteAdapter adapter = new ActorLiteAdapter(list, config);
- * adapter.setAesKeyIv("key", "iv");  // 切换为 AES 加载
- * adapter.updateData(newList);
- * </pre>
- *
- * 3. Cookie/Header 模式：
- * <pre>
- * ActorLiteAdapter adapter = new ActorLiteAdapter(list, config);
- * Map<String, String> cookies = new HashMap<>();
- * Map<String, String> headers = new HashMap<>();
- * // cookies.put(...);
- * // headers.put(...);
- * adapter.setCookiesHeaders(cookies, headers);  // 切换为 Cookie/Header 加载
- * adapter.updateData(newList);
- * </pre>
- *
- * 4. 无头像布局：
- * <pre>
- * ActorLiteAdapter adapter = new ActorLiteAdapter(list, config);
- * adapter.setWithAvatar(false);  // 隐藏头像
- * recyclerView.setAdapter(adapter);
- * </pre>
- *
- * 5. 启用日志：
- * <pre>
- * ActorLiteAdapter adapter = new ActorLiteAdapter(list, config);
- * adapter.enableLog("ActorLite");
- * </pre>
- *
- * 6. 运行时切换鉴权模式（互斥）：
- * <pre>
- * // 从普通切换到 AES
- * adapter.setAesKeyIv("newKey", "newIv");
- *
- * // 从 AES 切换到 Cookie/Header
- * adapter.setCookiesHeaders(cookies, headers);
- *
- * // 清除所有鉴权，回退普通模式
- * adapter.clearAuthParams();
- * </pre>
- *
- * @author Merged
- * @date 2026-09-27
- * ============================================================
+ * ActorLiteAdapter —— ListAdapter + DiffUtil 的演员列表适配器。
+ * 头像三路加载已抽到 TripleImageLoader，本类只持有实例、转发鉴权参数。
+ * 外部调用方一行都不用改：
+ *   setAesKeyIv / setCookiesHeaders / clearAuthParams / enableLog /
+ *   disableLog / setWithAvatar / updateData / applyFavorite 签名全部照旧。
  */
 public class ActorLiteAdapter extends ListAdapter<ActorLite, ActorLiteAdapter.ViewHolder> {
 
-    /* ==================== DiffUtil ==================== */
     private static final DiffUtil.ItemCallback<ActorLite> DIFF_CALLBACK =
             new DiffUtil.ItemCallback<ActorLite>() {
                 @Override
@@ -152,7 +56,6 @@ public class ActorLiteAdapter extends ListAdapter<ActorLite, ActorLiteAdapter.Vi
                 }
             };
 
-    /* ==================== 日志 ==================== */
     private final String DEFAULT_TAG = "ActorLiteMergedAdapter";
     private DebugLog debugLog = new DebugLog(DEFAULT_TAG);
     private boolean enabled = false;
@@ -161,45 +64,44 @@ public class ActorLiteAdapter extends ListAdapter<ActorLite, ActorLiteAdapter.Vi
         this.enabled = true;
         DebugLog.enableLog();
         debugLog = new DebugLog((tag != null && !tag.trim().isEmpty()) ? tag : DEFAULT_TAG);
+
+        avatarLoader.enableLog(tag);
+        // 让三路日志与本类其它日志走同一个 DebugLog、同一个 tag。
+        avatarLoader.setLogCallback(new TripleImageLoader.LogCallback() {
+            @Override public void d(String msg) { debugLog.d(msg); }
+            @Override public void w(String msg) { debugLog.w(msg); }
+            @Override public void e(String msg, Throwable t) { debugLog.e(msg, t); }
+        });
     }
 
     public void disableLog() {
         this.enabled = false;
+        avatarLoader.setLogCallback(null);
+        avatarLoader.disableLog();
     }
-
-    /* ==================== favorite刷新参数 ==================== */
 
     private String pendingName;
     private String pendingUrl;
 
-    /* ==================== 鉴权参数 ==================== */
-    private String aesKey;
-    private String aesIv;
-    private Map<String, String> cookies;
-    private Map<String, String> headers;
+    private final TripleImageLoader avatarLoader = new TripleImageLoader();
+
+    private ActorLiteConfig loaderConfigApplied;
 
     public void setAesKeyIv(String key, String iv) {
-        this.aesKey = key;
-        this.aesIv = iv;
-        this.cookies = null;
-        this.headers = null;
+        avatarLoader.setAesKeyIv(key, iv);
+        notifyItemRangeChanged(0, getItemCount());
     }
 
     public void setCookiesHeaders(Map<String, String> cookies, Map<String, String> headers) {
-        this.cookies = cookies;
-        this.headers = headers;
-        this.aesKey = null;
-        this.aesIv = null;
+        avatarLoader.setCookiesHeaders(cookies, headers);
+        notifyItemRangeChanged(0, getItemCount());
     }
 
     public void clearAuthParams() {
-        this.aesKey = null;
-        this.aesIv = null;
-        this.cookies = null;
-        this.headers = null;
+        avatarLoader.clearAuthParams();
+        notifyItemRangeChanged(0, getItemCount());
     }
 
-    /* ==================== Config ==================== */
     private ActorLiteConfig config;
 
     private boolean withAvatar = true;
@@ -214,12 +116,14 @@ public class ActorLiteAdapter extends ListAdapter<ActorLite, ActorLiteAdapter.Vi
         this.listener = listener;
     }
 
-    /* ==================== 构造 ==================== */
-
     public ActorLiteAdapter(@Nullable List<ActorLite> list, @Nullable ActorLiteConfig config) {
         super(DIFF_CALLBACK);
         this.config = config;
         this.debugLog = new DebugLog(DEFAULT_TAG);
+        if (config != null) {
+            avatarLoader.setConfig(buildLoaderConfig());
+            loaderConfigApplied = config;
+        }
         submitList(list == null ? new ArrayList<>() : new ArrayList<>(list));
     }
 
@@ -227,7 +131,16 @@ public class ActorLiteAdapter extends ListAdapter<ActorLite, ActorLiteAdapter.Vi
         this(list, null);
     }
 
-    /* ==================== 数据更新 ==================== */
+    private TripleImageLoader.Config buildLoaderConfig() {
+        return new TripleImageLoader.Config()
+                .placeholder(config.avatarPlaceholder)
+                .error(config.avatarError)
+                .roundRadiusDp(config.avatarRoundRadius)
+                .overrideHeightDp(config.avatarHeight)
+                .skipMemoryCache(config.skipMemoryCache)
+                .diskCacheStrategy(config.diskCacheStrategy);
+    }
+
     public void updateData(@Nullable List<ActorLite> list) {
         int size = (list != null) ? list.size() : 0;
         if (enabled) debugLog.d(getClass().getSimpleName() + "更新数据 listSize=" + size);
@@ -243,12 +156,12 @@ public class ActorLiteAdapter extends ListAdapter<ActorLite, ActorLiteAdapter.Vi
         });
     }
 
-    /* ==================== 无头像开关 ==================== */
     public void setWithAvatar(boolean withAvatar) {
+        if (this.withAvatar == withAvatar) return;
         this.withAvatar = withAvatar;
+        notifyItemRangeChanged(0, getItemCount());
     }
 
-    /* ==================== ViewHolder 创建 ==================== */
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -261,43 +174,44 @@ public class ActorLiteAdapter extends ListAdapter<ActorLite, ActorLiteAdapter.Vi
         return holder;
     }
 
-    /* ==================== 绑定 ==================== */
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Context ctx = holder.itemView.getContext();
         ActorLite item = getItem(position);
 
-        // config 延迟初始化
+        // config 延迟初始化（原逻辑保持不变），并同步给三路加载器
         if (config == null) {
             config = ActorLiteConfig.defaultConfig(ctx);
             if (enabled) debugLog.d("config 为 null，延迟初始化默认配置");
         }
+        if (loaderConfigApplied != config) {
+            avatarLoader.setConfig(buildLoaderConfig());
+            loaderConfigApplied = config;
+        }
 
         if (item == null) return;
 
-        /* ---- 卡片 ---- */
         holder.card.setCardBackgroundColor(config.backgroundColor);
         if (config.backgroundRadius > 0) {
             holder.card.setRadius(dp2px(ctx, config.backgroundRadius));
         }
 
-        /* ---- 名称 ---- */
         holder.nameView.setText(item.getName());
         holder.nameView.setTextColor(config.nameTextColor);
         holder.nameView.setTextSize(TypedValue.COMPLEX_UNIT_SP, config.nameTextSize);
 
-        /* ---- 头像 ---- */
         if (withAvatar) {
-            loadAvatar(holder, item, ctx);
+            avatarLoader.load(ctx, holder.avatarView, item.getAvatar(),
+                    holder.getBindingAdapterPosition());
         } else {
+            // 清请求再隐藏：holder 复用时避免旧请求残留 / 旧图闪现
+            avatarLoader.clear(holder.avatarView);
             holder.avatarView.setVisibility(View.GONE);
         }
 
-        /* ---- 信息区（收藏图标 + 动态信息行 统一在这里管理） ---- */
-        holder.infoContainer.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        holder.infoContainer.setGravity(android.view.Gravity.CENTER);
         bindInfoContainer(holder.infoContainer, ctx, item);
 
-        /* ---- 点击 ---- */
         holder.card.setOnClickListener(v -> {
             int pos = holder.getBindingAdapterPosition();
             if (pos < 0) return;
@@ -311,7 +225,6 @@ public class ActorLiteAdapter extends ListAdapter<ActorLite, ActorLiteAdapter.Vi
         });
     }
 
-    /* ==================== 信息区（收藏图标 + 动态 TextView） ==================== */
     private void bindInfoContainer(LinearLayout container, Context ctx, ActorLite item) {
         List<String> infoList = new ArrayList<>();
 
@@ -396,110 +309,6 @@ public class ActorLiteAdapter extends ListAdapter<ActorLite, ActorLiteAdapter.Vi
         return tv;
     }
 
-    /* ==================== 头像加载（三路分支） ==================== */
-    private void loadAvatar(@NonNull ViewHolder holder, ActorLite item, Context ctx) {
-        String avatarUrl = item.getAvatar();
-
-        if (TextUtils.isEmpty(avatarUrl)) {
-            holder.avatarView.setVisibility(View.GONE);
-            if (enabled) {
-                debugLog.w(getClass().getSimpleName() + " 加载头像跳过(url无效) 位置="
-                        + holder.getBindingAdapterPosition());
-            }
-            return;
-        }
-
-        holder.avatarView.setVisibility(View.VISIBLE);
-
-        if (config.avatarHeight > 0) {
-            ViewGroup.LayoutParams lp = holder.avatarView.getLayoutParams();
-            lp.height = dp2px(ctx, config.avatarHeight);
-            holder.avatarView.setLayoutParams(lp);
-        }
-
-        /* ===== 1. AES ===== */
-        if (!TextUtils.isEmpty(aesKey) && !TextUtils.isEmpty(aesIv)) {
-
-            if (enabled) debugLog.d(getClass().getSimpleName() + " 头像加载模式: AES");
-            try {
-                LoadOption option = new LoadOption()
-                        .forList()
-                        .placeholder(config.avatarPlaceholder)
-                        .error(config.avatarError)
-                        .round(config.avatarRoundRadius);
-                option.skipMemoryCache(config.skipMemoryCache);
-                option.diskCacheStrategy(config.diskCacheStrategy);
-
-                ImageLoader.with(ctx).loadAesBitmap(
-                        avatarUrl, holder.avatarView, option,
-                        AesOption.create(aesKey, aesIv));
-            } catch (Exception e) {
-                if (enabled) debugLog.e(getClass().getSimpleName() + " AES加载头像错误", e);
-                holder.avatarView.setImageResource(config.avatarError);
-            }
-
-            /* ===== 2. Cookie / Header（cookies 或 headers 有其一即可）===== */
-        } else if ((cookies != null && !cookies.isEmpty()) || (headers != null && !headers.isEmpty())) {
-
-            if (enabled) debugLog.d(getClass().getSimpleName() + " 头像加载模式: Cookie/Header");
-
-            try {
-                LoadOption option = new LoadOption()
-                        .forList()
-                        .placeholder(config.avatarPlaceholder)
-                        .error(config.avatarError)
-                        .round(config.avatarRoundRadius);
-                option.skipMemoryCache(config.skipMemoryCache);
-                option.diskCacheStrategy(config.diskCacheStrategy);
-
-                if (cookies != null && !cookies.isEmpty()) {
-                    option.addCookies(cookies);
-                    if (enabled) debugLog.d("  添加 cookies: " + cookies.size() + " 条");
-                }
-
-                if (headers != null && !headers.isEmpty()) {
-                    option.addHeaders(headers);
-                    if (enabled) debugLog.d("  添加 headers: " + headers.size() + " 条");
-                }
-
-                ImageLoader.with(ctx).load(avatarUrl, holder.avatarView, option);
-            } catch (Exception e) {
-                if (enabled) debugLog.e(getClass().getSimpleName() + " Cookie/Header加载头像错误", e);
-                holder.avatarView.setImageResource(config.avatarError);
-            }
-
-            /* ===== 3. 普通 ===== */
-        } else {
-
-            if (enabled) debugLog.d(getClass().getSimpleName() + " 头像加载模式: 普通");
-            try {
-                RequestOptions options = new RequestOptions().transform(new CenterCrop());
-                if (config.avatarRoundRadius > 0) {
-                    options = options.transform(
-                            new CenterCrop(),
-                            new RoundedCorners(dp2px(ctx, config.avatarRoundRadius)));
-                }
-
-                Glide.with(ctx)
-                        .load(avatarUrl)
-                        .apply(options)
-                        .placeholder(config.avatarPlaceholder)
-                        .error(config.avatarError)
-                        .skipMemoryCache(config.skipMemoryCache)
-                        .diskCacheStrategy(config.diskCacheStrategy)
-                        .into(holder.avatarView);
-            } catch (Exception e) {
-                if (enabled) debugLog.e(getClass().getSimpleName() + " 普通加载头像错误", e);
-                holder.avatarView.setImageResource(config.avatarError);
-            }
-        }
-    }
-
-    /* ==================== 更新收藏图标 ==================== */
-    /**
-     * 从详情页返回后调用：翻转/同步收藏状态
-     * @param newFavorite 查库后的真实收藏状态
-     */
     public void applyFavorite(boolean newFavorite) {
         if (pendingName == null && pendingUrl == null) return;
 
@@ -536,7 +345,6 @@ public class ActorLiteAdapter extends ListAdapter<ActorLite, ActorLiteAdapter.Vi
         pendingUrl = null;
     }
 
-    /* ==================== ViewHolder ==================== */
     public static class ViewHolder extends RecyclerView.ViewHolder {
         CardView card;
         ImageView avatarView;
@@ -554,7 +362,6 @@ public class ActorLiteAdapter extends ListAdapter<ActorLite, ActorLiteAdapter.Vi
         }
     }
 
-    /* ==================== 工具 ==================== */
     private int dp2px(Context ctx, int dp) {
         return (int) (dp * ctx.getResources().getDisplayMetrics().density + 0.5f);
     }

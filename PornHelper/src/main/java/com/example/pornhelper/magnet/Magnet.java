@@ -133,7 +133,11 @@ public class Magnet implements Parcelable {
     }
 
     /**
-     * 判断内容是否相同（排除 ID/标题等唯一标识时可用）
+     * 判断内容是否相同：5 个字段全部参与比较（含 magnetId / title / url）。
+     * 供 DiffUtil.areContentsTheSame() 调用。
+
+     * [注释修正] 原文写「排除 ID/标题等唯一标识时可用」，与代码不符：
+     * 实际 magnetId、title、url 都参与 Objects.equals 比较，没有排除任何字段。
      */
     public boolean isContentSame(Magnet other) {
         if (other == null) return false;
@@ -144,7 +148,7 @@ public class Magnet implements Parcelable {
                 && Objects.equals(url, other.url);
     }
 
-    // ==================== equals / hashCode / toString ====================
+    // ==================== equals / hashCode ====================
 
     @Override
     public boolean equals(Object o) {

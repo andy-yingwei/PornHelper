@@ -32,20 +32,13 @@ import com.example.pornhelper.helper.ResHelper;
  *       鉴权参数通过 VideoProfileView 的 setter 注入</li>
  * </ol>
  *
- * <p><b>与 VideoProfileView 的关系：</b>
- * <ul>
- *   <li>VideoProfileConfig 只负责 UI 外观（颜色 / 尺寸 / 图标 / 圆角等）</li>
- *   <li>不包含业务状态（收藏状态、展开状态等由 View 自行管理）</li>
- *   <li>通过 {@code videoProfileView.setConfig(config)} 应用配置</li>
- * </ul>
- *
  * <p><b>完整示例：</b>
  * <pre>
  * VideoProfileConfig config =
  *         new VideoProfileConfig.Builder()
  *
  *         // 容器
- *         .background(Colors.of(ctx, R.color.black))
+ *         .background(ResHelper.getColor(ctx, R.color.black))
  *         .backgroundRadius(0)
  *
  *         // 封面
@@ -58,25 +51,25 @@ import com.example.pornhelper.helper.ResHelper;
  *
  *         // 标题
  *         .titleTextSize(16)
- *         .titleTextColor(Colors.of(ctx, R.color.white))
+ *         .titleTextColor(ResHelper.getColor(ctx, R.color.white))
  *
  *         // 箭头
  *         .arrowSize(24)
  *         .arrowCollapsed(R.drawable.ic_arrow_down)
  *         .arrowExpanded(R.drawable.ic_arrow_up)
- *         .arrowColor(Colors.of(ctx, R.color.white))
+ *         .arrowColor(ResHelper.getColor(ctx, R.color.white))
  *
  *         // 收藏 / 下载按钮
  *         .iconButtonSize(35)
- *         .favoriteIconUnselected(R.drawable.ic_star)
- *         .favoriteIconSelected(R.drawable.ic_star_fill)
- *         .favoriteIconColor(Colors.of(ctx, R.color.red))
+ *         .favoriteIconUnselected(R.drawable.ic_star1)
+ *         .favoriteIconSelected(R.drawable.ic_star2)
+ *         .favoriteIconColor(ResHelper.getColor(ctx, R.color.red))
  *         .downloadIcon(R.drawable.ic_download)
- *         .downloadIconColor(Colors.of(ctx, R.color.blue))
+ *         .downloadIconColor(ResHelper.getColor(ctx, R.color.blue))
  *
  *         // 简介
  *         .biographyTextSize(12)
- *         .biographyTextColor(Colors.of(ctx, R.color.white))
+ *         .biographyTextColor(ResHelper.getColor(ctx, R.color.white))
  *
  *         .build();
  *
@@ -224,7 +217,10 @@ public final class VideoProfileConfig {
     }
 
     /* =========================================================
-     * 默认配置（暗色主题：black，cookies / headers = null）
+     * 默认配置（暗色主题：black 背景 + white 文字）
+     *
+     * [保留完整链式] 6 个颜色走 Context 资源，与 Builder 字段初始值
+     * （硬编码）不同，不能简化成 new Builder().build()。
      * ========================================================= */
     public static VideoProfileConfig defaultConfig(Context ctx) {
         return new Builder()
@@ -247,8 +243,8 @@ public final class VideoProfileConfig {
                 .arrowColor(ResHelper.getColor(ctx, R.color.white))
 
                 .iconButtonSize(35)
-                .favoriteIconUnselected(R.drawable.ic_star)
-                .favoriteIconSelected(R.drawable.ic_star_fill)
+                .favoriteIconUnselected(R.drawable.ic_star1)
+                .favoriteIconSelected(R.drawable.ic_star2)
                 .favoriteIconColor(ResHelper.getColor(ctx, R.color.red))
                 .downloadIcon(R.drawable.ic_download)
                 .downloadIconColor(ResHelper.getColor(ctx, R.color.blue))
@@ -256,7 +252,6 @@ public final class VideoProfileConfig {
                 .biographyTextSize(12)
                 .biographyTextColor(ResHelper.getColor(ctx, R.color.white))
 
-                // cookies / headers 默认 null
                 .build();
     }
 
@@ -289,8 +284,8 @@ public final class VideoProfileConfig {
 
         /* 收藏 / 下载 */
         private int iconButtonSize = 35;
-        private int favoriteIconUnselected = R.drawable.ic_star;
-        private int favoriteIconSelected = R.drawable.ic_star_fill;
+        private int favoriteIconUnselected = R.drawable.ic_star1;
+        private int favoriteIconSelected = R.drawable.ic_star2;
         private int favoriteIconColor = 0xFFFF0000;
         private int downloadIcon = R.drawable.ic_download;
         private int downloadIconColor = 0xFF0000FF;
@@ -323,12 +318,12 @@ public final class VideoProfileConfig {
         }
 
         public Builder coverPlaceholder(@DrawableRes int res) {
-            this.coverPlaceholder = res;
+            this.coverPlaceholder = (res == 0) ? R.drawable.placeholder_video : res;
             return this;
         }
 
         public Builder coverError(@DrawableRes int res) {
-            this.coverError = res;
+            this.coverError = (res == 0) ? R.drawable.placeholder_video : res;
             return this;
         }
 
@@ -338,7 +333,7 @@ public final class VideoProfileConfig {
         }
 
         public Builder diskCacheStrategy(DiskCacheStrategy strategy) {
-            this.diskCacheStrategy = strategy;
+            this.diskCacheStrategy = (strategy == null) ? DiskCacheStrategy.AUTOMATIC : strategy;
             return this;
         }
 

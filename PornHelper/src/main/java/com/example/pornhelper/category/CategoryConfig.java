@@ -8,51 +8,38 @@ import com.example.pornhelper.R;
 
 /**
  * =============================================================
- * CategoryCoverCookieHeaderConfig（Cookie / Header 请求 + 分类封面列表项配置）
+ * CategoryConfig —— 分类封面列表项配置
  * =============================================================
 
  * 设计原则：
  * 1. 不支持 XML 自定义属性（没有 attrs.xml / TypedArray）
  * 2. 所有样式只能在 Java 里用 Builder 配置
- * 3. 单位约定写在字段注释里：
- *      - TextSize → sp
- *      - Height / Radius → dp
- * 4. 颜色统一用 @ColorInt（已经是 ARGB 的 int）
- *      .backgroundColor(0xFFFFFFFF)
- *      .titleTextColor(Colors.of(ctx, R.color.black_10))
+ * 3. 单位约定写在字段注释里：TextSize → sp；Height / Radius → dp
+ * 4. 颜色统一用 @ColorInt（已经是 ARGB 的 int），示例直接传 0xAARRGGBB
  * 5. 图片资源用 @DrawableRes（R.drawable.xxx）
  * 6. Config 是不可变对象（final 字段 + Builder）
-
- * Cookie / Header 是“非样式配置”，但和样式放一起，避免 Adapter 参数爆炸。
+ * 7. 鉴权参数（AES key/iv、Cookie、Header）不放这里，
+ *    由 CategoryAdapter 的 setter 注入并转发 TripleImageLoader
 
  * 完整示例：
  * <pre>
- * CategoryCoverCookieHeaderConfig cfg =
- *         new CategoryCoverCookieHeaderConfig.Builder()
- *
- *         // 卡片
- *         .backgroundColor(Colors.of(ctx, R.color.white))
+ * CategoryConfig cfg = new CategoryConfig.Builder()
+ *         .backgroundColor(0xFF000000)
  *         .backgroundRadius(12)
  *
- *         // 封面
  *         .coverHeight(240)
  *         .coverRoundRadius(8)
  *         .coverPlaceholder(R.drawable.placeholder_category)
  *         .coverError(R.drawable.placeholder_category)
  *
- *         // 标题
  *         .titleTextSize(16)
- *         .titleTextColor(Colors.of(ctx, R.color.black_10))
+ *         .titleTextColor(0xFFFFFFFF)
  *
- *         // 信息
  *         .infoTextSize(12)
- *         .infoTextColor(Colors.of(ctx, R.color.black_10))
+ *         .infoTextColor(0xFFFFFFFF)
  *
- *         // Glide
  *         .skipMemoryCache(false)
- *         .DiskCacheStrategy(DiskCacheStrategy.NONE)
- *
- *
+ *         .diskCacheStrategy(DiskCacheStrategy.NONE)
  *         .build();
  * </pre>
  */
@@ -137,7 +124,7 @@ public final class CategoryConfig {
     }
 
     /* =========================================================
-     * 默认配置（浅色主题，不含请求参数）
+     * 默认配置（深色主题：黑底白字，不含请求参数）
      * ========================================================= */
     public static CategoryConfig defaultConfig() {
         return new Builder()
@@ -215,12 +202,12 @@ public final class CategoryConfig {
         }
 
         public Builder coverPlaceholder(@DrawableRes int res) {
-            this.coverPlaceholder = res;
+            this.coverPlaceholder = (res == 0) ? R.drawable.placeholder_category : res;
             return this;
         }
 
         public Builder coverError(@DrawableRes int res) {
-            this.coverError = res;
+            this.coverError = (res == 0) ? R.drawable.placeholder_category : res;
             return this;
         }
 
@@ -253,7 +240,7 @@ public final class CategoryConfig {
         }
 
         public Builder diskCacheStrategy(DiskCacheStrategy strategy) {
-            this.diskCacheStrategy = strategy;
+            this.diskCacheStrategy = (strategy == null) ? DiskCacheStrategy.AUTOMATIC : strategy;
             return this;
         }
 

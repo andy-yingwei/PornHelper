@@ -6,6 +6,8 @@ import com.example.pornhelper.studio.Studio;
 import com.example.pornhelper.table.FavoriteActor;
 import com.example.pornhelper.table.FavoriteVideo;
 import com.example.pornhelper.table.FavoriteStudio;
+import com.example.pornhelper.table.FavoriteShortVideo;
+import com.example.pornhelper.shortVideo.ShortVideo;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -58,6 +60,7 @@ import java.util.List;
  *   toActorLite(FavoriteActor)  toActorLiteList(List)       FavoriteActor → ActorLite
  *   toVideoLite(FavoriteVideo)  toVideoLiteList(List)       FavoriteVideo → VideoLite
  *   toFilmStudio(FavoriteStudio) toFilmStudioList(List)     FavoriteStudio → Studio
+ *   toShortVideo(FavoriteShortVideo) toShortVideoList(List) FavoriteShortVideo → ShortVideo
 
  * 注意：studio 一组的方法名带 Film 前缀，但返回类型为 Studio，
  *       与另两组命名模式不一致，调用时留意
@@ -87,6 +90,11 @@ import java.util.List;
  * LiveData&lt;List&lt;ActorLite&gt;&gt; data =
  *         Transformations.map(dao.queryAllLive(),
  *                 FavoriteMapper::toActorLiteList);
+ * </pre>
+ *
+ * 5. 收藏短视频表 → Feed 控件（数据源由 FavoriteShortVideoDAO 提供）：
+ * <pre>
+ * feed.submitList(FavoriteMapper.toShortVideoList(FavoriteShortVideoDAO.findAll()));
  * </pre>
  *
  * ------------------------------------------------------------
@@ -119,6 +127,10 @@ import java.util.List;
  * 若目标 Lite 含 List 字段（如 ComicLite.tags），
  * 注意表内存的是拼接字符串，需 split 后兜底：
  * 空串 split 会得到 [""] 而非空列表，务必判空后再构造
+ *
+ * 例外：FavoriteShortVideo 的 tags 存的是 JSON 字符串而非拼接字符串，
+ *       实体已提供 toTags() 完成解析与「损坏/空」兜底（返回 emptyList，非 null），
+ *       直接调用即可，不要按上面的 split 模板再处理一遍
  *
  * @date 2026-11-27
  * ============================================================
@@ -204,6 +216,72 @@ public final class FavoriteMapper {
         for (FavoriteStudio s : src) {
             Studio l = toFilmStudio(s);
             if (l != null) out.add(l);
+        }
+        return out;
+    }
+
+    /*-------------- shortVideo -------------- */
+
+    /**
+     * 收藏短视频表实体 → ShortVideo（Feed / Adapter 可直接消费的 UI 模型）。
+
+     * 字段映射（两边字段名一一对应，均按原值直传，不做解析、不补 ""）：
+     *   videoId / videoUrl / coverUrl / title / authorName / authorAvatar
+     *   likeCount / commentCount / shareCount / duration
+
+     * 三处需要转换 / 约定的地方：
+     *  1) liked：表内是 boolean（isLiked()），ShortVideo 的 isLiked 是 String，
+     *     统一转 "true" / "false"，与 ShortViewAdapter.isTrue() 口径一致；
+     *  2) isFavorite：本类产出的数据必然来自收藏表 → 按核心约定 1 硬编码 "true"，
+     *     也与 ShortVideo.isFavorited()（只认 "true"）对齐；
+     *  3) tags：表内是 tagsJson，实体 toTags() 已完成 JSON 解析与损坏/空兜底，
+     *     这里只做一次防御性拷贝 —— 因 toTags() 在空/异常时返回
+     *     Collections.emptyList()（不可变），避免 UI 侧拿到不可修改的集合。
+
+     * 不补 "" 的依据：上述字段收藏表【都有存储】；约定 3 的 "" 占位只用于
+     * 「目标模型有、表里没存」的字段。硬补 "" 反而会把 null 伪装成有效值，
+     * 干扰 ShortVideo.isContentSame() 的 DiffUtil 判定。
+     *
+     * @param f FavoriteShortVideo 表实体；null 返回 null（单条转换约定）
+     * @return ShortVideo；f 为 null 时返回 null
+     */
+    public static ShortVideo toShortVideo(FavoriteShortVideo f) {
+        if (f == null) return null;
+
+        // ShortVideo 只有无参构造与 5 参构造（videoId/videoUrl/coverUrl/title/tags），
+        // 其余 8 个字段无构造参数，故统一走无参构造 + setter，避免两套写法混用。
+        ShortVideo out = new ShortVideo();
+        out.setVideoId(f.getVideoId());
+        out.setVideoUrl(f.getVideoUrl());
+        out.setCoverUrl(f.getCoverUrl());
+        out.setTitle(f.getTitle());
+        out.setAuthorName(f.getAuthorName());
+        out.setAuthorAvatar(f.getAuthorAvatar());
+        out.setLikeCount(f.getLikeCount());
+        out.setCommentCount(f.getCommentCount());
+        out.setShareCount(f.getShareCount());
+        out.setDuration(f.getDuration());
+        out.setIsLiked(f.isLiked() ? "true" : "false");
+        out.setIsFavorite("true");
+
+        List<String> tags = f.toTags();
+        out.setTags(tags == null ? new ArrayList<>() : new ArrayList<>(tags));
+        return out;
+    }
+
+    /**
+     * 批量转换。入参通常来自 FavoriteShortVideoDAO.findAll() / findByLiked() /
+     * findByTitleLike()，本类不 import DAO、不查库，保持纯工具类分层。
+
+     * 遵循核心约定 2：src 为 null 返回空 ArrayList；单条转换失败（null 元素）
+     * 直接跳过，绝不向结果里塞 null，避免 Adapter.getItem() 出现 NPE。
+     */
+    public static List<ShortVideo> toShortVideoList(List<FavoriteShortVideo> src) {
+        List<ShortVideo> out = new ArrayList<>();
+        if (src == null) return out;
+        for (FavoriteShortVideo f : src) {
+            ShortVideo v = toShortVideo(f);
+            if (v != null) out.add(v);
         }
         return out;
     }

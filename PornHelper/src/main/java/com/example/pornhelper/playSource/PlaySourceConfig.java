@@ -56,19 +56,8 @@ public final class PlaySourceConfig {
      * 默认配置
      * ========================================================= */
     public static PlaySourceConfig defaultConfig() {
-        return new Builder()
-                .itemBackground(0xFF000000)     // 黑色
-                .itemCornerRadius(0)            // 0dp
-
-                .unselectedTextColor(0xFF938F99)
-                .selectedTextColor(0xFFF5222D)
-                .textSize(12)                   // 12sp
-
-                .unselectedStrokeColor(0xFF938F99)
-                .selectedStrokeColor(0xFFF5222D)
-                .strokeWidth(1)                 // 1dp
-
-                .build();
+        // 默认值统一由 Builder 的字段初始化提供，避免两处重复定义
+        return new Builder().build();
     }
 
     /* =========================================================

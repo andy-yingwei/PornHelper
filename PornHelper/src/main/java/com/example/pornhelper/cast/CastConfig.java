@@ -7,46 +7,23 @@ import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.example.pornhelper.R;
 
 /**
- * =============================================================
  * CastConfig（演员 Cast / 头像列表项 UI 配置）
- * =============================================================
- * 设计原则（与 ActorProfileConfig 架构完全对齐）：
- * 1. 不支持 XML 自定义属性（没有 attrs.xml / TypedArray）
- * 2. 所有样式只能在 Java 里用 Builder 配置
- * 3. 单位约定写在字段注释里：
- *      - TextSize        → sp（int）
- *      - Size / Radius / Width → dp（int）
- * 4. 颜色统一用 @ColorInt（已经是 ARGB 的 int）
- *      .background(0xFF000000)
- *      .nameTextColor(0xFF938F99)
- * 5. 图片资源用 @DrawableRes（R.drawable.xxx）
- * 6. Config 是不可变对象（final 字段 + Builder）
- * 7. Builder 每个字段都有合理非零默认值，setConfig() 直接替换不会出 0 值
 
  * 完整示例：
  * <pre>
  * CastConfig cfg = new CastConfig.Builder()
- *
- *         // 容器
  *         .background(0xFF000000)
  *         .backgroundRadius(0)
- *
- *         // 头像
  *         .avatarSize(40)
  *         .avatarRadius(15)
  *         .avatarPlaceholder(R.drawable.placeholder_actor)
  *         .avatarError(R.drawable.placeholder_actor)
  *         .skipMemoryCache(true)
  *         .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
- *
- *         // 文字
  *         .nameTextSize(12)
  *         .nameTextColor(0xFF938F99)
- *
- *         // 描边（药丸）
  *         .strokeColor(0xFF938F99)
  *         .strokeWidth(1)
- *
  *         .build();
  * </pre>
  */
@@ -216,12 +193,12 @@ public final class CastConfig {
         }
 
         public Builder avatarPlaceholder(@DrawableRes int res) {
-            this.avatarPlaceholder = res;
+            this.avatarPlaceholder = (res == 0) ? R.drawable.placeholder_actor : res;
             return this;
         }
 
         public Builder avatarError(@DrawableRes int res) {
-            this.avatarError = res;
+            this.avatarError = (res == 0) ? R.drawable.placeholder_actor : res;
             return this;
         }
 
@@ -231,7 +208,7 @@ public final class CastConfig {
         }
 
         public Builder diskCacheStrategy(DiskCacheStrategy strategy) {
-            this.diskCacheStrategy = strategy;
+            this.diskCacheStrategy = (strategy == null) ? DiskCacheStrategy.AUTOMATIC : strategy;
             return this;
         }
 

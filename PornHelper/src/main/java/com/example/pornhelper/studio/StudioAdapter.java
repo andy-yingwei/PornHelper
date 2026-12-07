@@ -17,15 +17,9 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.bumptech.glide.Glide;
-import com.bumptech.glide.load.resource.bitmap.CenterCrop;
-import com.bumptech.glide.load.resource.bitmap.RoundedCorners;
-import com.bumptech.glide.request.RequestOptions;
-import com.example.glidehelper.AesOption;
-import com.example.glidehelper.ImageLoader;
-import com.example.glidehelper.LoadOption;
 import com.example.pornhelper.R;
 import com.example.pornhelper.helper.DebugLog;
+import com.example.pornhelper.helper.TripleImageLoader;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -34,87 +28,51 @@ import java.util.Objects;
 
 /**
  * ============================================================
- * FilmStudioMergedAdapter（融合版）
+ * StudioAdapter（片商列表）
  * ============================================================
- *
- * <p><b>功能简介：</b></p>
- * <ul>
- *     <li>用于展示 {@link Studio} 列表的 RecyclerView Adapter</li>
- *     <li>支持封面图加载（普通 / AES 解密 / Cookie + Header 鉴权）</li>
- *     <li>支持收藏状态展示（favoriteView 位于 infoContainer 内）</li>
- *     <li>支持动态信息行（videoCount、rating、rank）</li>
- *     <li>支持通过 {@link StudioConfig} 统一配置样式与行为</li>
- *     <li>基于 {@link androidx.recyclerview.widget.ListAdapter} + DiffUtil，
- *         实现高效列表更新</li>
- * </ul>
- *
- * <p><b>适用场景：</b></p>
- * <ul>
- *     <li>片商列表页</li>
- *     <li>需要鉴权 / 加密封面图的列表</li>
- *     <li>需要动态展示片商元信息的 RecyclerView</li>
- * </ul>
- *
- * <p><b>完整使用范例：</b></p>
- *
+ * 用于展示 {@link Studio} 列表的 RecyclerView Adapter：
+ *   - 封面图加载（普通 / AES 解密 / Cookie + Header 鉴权），统一交给
+ *     {@link TripleImageLoader}
+ *   - 收藏状态展示（favoriteView 位于 infoContainer 内，靠 "favorite" tag 排除）
+ *   - 动态信息行（videoCount、rating、rank，TextView 复用/新建/隐藏）
+ *   - 通过 {@link StudioConfig} 统一配置样式与行为
+ *   - 基于 ListAdapter + DiffUtil 实现局部刷新
+ * 封面加载优先级：AES > Cookie/Header > 普通；调用 clearAuthParams() 回退普通。
+ * 使用范例：
  * <pre>
- * // 1. 准备数据
- * List&lt;FilmStudio&gt; list = new ArrayList&lt;&gt;();
- * list.add(new FilmStudio(
- *         "片商名称",
- *         "httpS://example.com/cover.jpg",
- *         "120",
- *         "4.5",
- *         "TOP 10",
- *         false,
- *         "httpS://example.com/studio"
- * ));
+ * // 1. 准备数据（Studio 全参构造是 8 个参数，注意顺序）
+ * List&lt;Studio&gt; list = new ArrayList&lt;&gt;();
+ * list.add(new Studio("s001", "片商名称",
+ *         "<a href="https://example.com/logo.jpg">...</a>", "120", "4.5", "TOP 10",
+ *         false, "https://example.com/studio"));
  *
- * // 2. 创建 Adapter（可传入 FilmStudioConfig）
- * FilmStudioConfig config = FilmStudioConfig.defaultConfig(context);
- * config.coverHeight = 220;
- * config.nameTextSize = 16;
+ * // 2. 创建 Adapter（StudioConfig 字段全 final，改配置请用 Builder + copyFrom）
+ * StudioConfig config = new StudioConfig.Builder()
+ *         .copyFrom(StudioConfig.defaultConfig(context))
+ *         .coverHeight(220)
+ *         .nameTextSize(16)
+ *         .build();
+ * StudioAdapter adapter = new StudioAdapter(list, config);
  *
- * FilmStudioMergedAdapter adapter = new FilmStudioMergedAdapter(list, config);
- *
- * // 3. 设置点击事件
- * adapter.setOnItemClickListener((item, position) -> {
- *     android.util.Log.d("FilmStudio", "点击了：" + item.getName());
+ * // 3. 点击
+ * adapter.setOnItemClickListener((item, position) -&gt; {
+ *     android.util.Log.d("Studio", "点击了：" + item.getName());
  * });
  *
- * // 4. 设置 RecyclerView
- * recyclerView.setLayoutManager(new LinearLayoutManager(context));
+ * // 4. 绑定
  * recyclerView.setAdapter(adapter);
  *
- * // 5. AES 加密封面（可选）
+ * // 5. 鉴权（互斥，setter 内会强制刷新列表）
  * adapter.setAesKeyIv("aes_key", "aes_iv");
- *
- * // 6. Cookie + Header 鉴权（可选）
  * Map&lt;String, String&gt; cookies = new HashMap&lt;&gt;();
- * cookies.put("sessionid", "abc123");
- *
  * Map&lt;String, String&gt; headers = new HashMap&lt;&gt;();
- * headers.put("Authorization", "Bearer token");
- *
  * adapter.setCookiesHeaders(cookies, headers);
+ * adapter.clearAuthParams();
  *
- * // 7. 动态更新数据
- * List&lt;FilmStudio&gt; newList = loadMoreData();
+ * // 6. 数据 / 日志
  * adapter.updateData(newList);
- *
- * // 8. 开启调试日志（可选）
- * adapter.enableLog("FilmStudioMergedAdapter");
+ * adapter.enableLog("Studio");
  * </pre>
- *
- * <p><b>注意事项：</b></p>
- * <ul>
- *     <li>封面加载模式优先级：AES > Cookie/Header > 普通</li>
- *     <li>调用 {@link #clearAuthParams()} 可清除所有鉴权参数</li>
- *     <li>infoContainer 内的 TextView 会根据数据动态复用</li>
- * </ul>
- *
- * <p><b>作者：</b>TODO</p>
- * <p><b>创建时间：</b>TODO</p>
  *
  * @see Studio
  * @see StudioConfig
@@ -144,18 +102,23 @@ public class StudioAdapter extends ListAdapter<Studio, StudioAdapter.ViewHolder>
             };
 
     /* ==================== 日志 ==================== */
-    private final String DEFAULT_TAG = "FilmStudioMergedAdapter";
+    private static final String DEFAULT_TAG = "StudioAdapter";
     private DebugLog debugLog = new DebugLog(DEFAULT_TAG);
     private boolean enabled = false;
 
     public void enableLog(String tag) {
         this.enabled = true;
         DebugLog.enableLog();
-        debugLog = new DebugLog((tag != null && !tag.trim().isEmpty()) ? tag : DEFAULT_TAG);
+        String realTag = (tag != null && !tag.trim().isEmpty()) ? tag : DEFAULT_TAG;
+        debugLog = new DebugLog(realTag);
+        // 三路日志与加载器共用同一个 tag；callback 已在构造里挂好
+        coverLoader.enableLog(realTag);
     }
 
     public void disableLog() {
         this.enabled = false;
+        // 必须一并关闭加载器：公共类 callback 非空时 logD/W/E 不看本类 enabled
+        coverLoader.disableLog();
     }
 
     /* ==================== favorite刷新参数 ==================== */
@@ -163,31 +126,24 @@ public class StudioAdapter extends ListAdapter<Studio, StudioAdapter.ViewHolder>
     private String pendingName;
     private String pendingUrl;
 
-    /* ==================== 鉴权参数 ==================== */
-    private String aesKey;
-    private String aesIv;
-    private Map<String, String> cookies;
-    private Map<String, String> headers;
+    /* ==================== 三路加载器（替代原四个鉴权字段） ==================== */
+    private final TripleImageLoader coverLoader = new TripleImageLoader();
+    /** 已同步给 coverLoader 的 config 引用，避免每次 onBind 重建 Config。 */
+    private StudioConfig loaderConfigApplied;
 
     public void setAesKeyIv(String key, String iv) {
-        this.aesKey = key;
-        this.aesIv = iv;
-        this.cookies = null;
-        this.headers = null;
+        coverLoader.setAesKeyIv(key, iv);
+        notifyItemRangeChanged(0, getItemCount());
     }
 
     public void setCookiesHeaders(Map<String, String> cookies, Map<String, String> headers) {
-        this.cookies = cookies;
-        this.headers = headers;
-        this.aesKey = null;
-        this.aesIv = null;
+        coverLoader.setCookiesHeaders(cookies, headers);
+        notifyItemRangeChanged(0, getItemCount());
     }
 
     public void clearAuthParams() {
-        this.aesKey = null;
-        this.aesIv = null;
-        this.cookies = null;
-        this.headers = null;
+        coverLoader.clearAuthParams();
+        notifyItemRangeChanged(0, getItemCount());
     }
 
     /* ==================== Config ==================== */
@@ -208,7 +164,19 @@ public class StudioAdapter extends ListAdapter<Studio, StudioAdapter.ViewHolder>
     public StudioAdapter(@Nullable List<Studio> list, @Nullable StudioConfig config) {
         super(DIFF_CALLBACK);
         this.config = config;
-        this.debugLog = new DebugLog(DEFAULT_TAG);
+
+        // callback 只挂一次，匿名类读的是实例字段 debugLog，
+        // enableLog 换 tag 后自动跟随；logEnabled 关闭后公共类不会再转发。
+        coverLoader.setLogCallback(new TripleImageLoader.LogCallback() {
+            @Override public void d(String msg) { debugLog.d(msg); }
+            @Override public void w(String msg) { debugLog.w(msg); }
+            @Override public void e(String msg, Throwable t) { debugLog.e(msg, t); }
+        });
+        if (config != null) {
+            coverLoader.setConfig(buildLoaderConfig());
+            loaderConfigApplied = config;
+        }
+
         submitList(list == null ? new ArrayList<>() : new ArrayList<>(list));
     }
 
@@ -216,19 +184,26 @@ public class StudioAdapter extends ListAdapter<Studio, StudioAdapter.ViewHolder>
         this(list, null);
     }
 
+    /** StudioConfig → 公共加载器的轻量 Config；不含业务类依赖。 */
+    private TripleImageLoader.Config buildLoaderConfig() {
+        return new TripleImageLoader.Config()
+                .placeholder(config.coverPlaceholder)
+                .error(config.coverError)
+                .roundRadiusDp(config.coverRoundRadius)
+                // 与原 loadCover 顺序等价：url 空时直接 return，不会走到这里
+                .overrideHeightDp(config.coverHeight)
+                // 片商列表：url 为空时 GONE，与原 loadCover 一致
+                .hideViewWhenUrlEmpty(true)
+                .skipMemoryCache(config.skipMemoryCache)
+                .diskCacheStrategy(config.diskCacheStrategy);
+    }
+
     /* ==================== 数据更新 ==================== */
     public void updateData(@Nullable List<Studio> list) {
         int size = (list != null) ? list.size() : 0;
         if (enabled) debugLog.d(getClass().getSimpleName() + "更新数据 listSize=" + size);
 
-        List<Studio> newList;
-        if (list == null || list.isEmpty()) {
-            newList = new ArrayList<>();
-        } else {
-            newList = new ArrayList<>(list);
-        }
-
-        submitList(newList, () -> {
+        submitList(list == null ? new ArrayList<>() : new ArrayList<>(list), () -> {
         });
     }
 
@@ -236,7 +211,8 @@ public class StudioAdapter extends ListAdapter<Studio, StudioAdapter.ViewHolder>
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.adapter_film_studio, parent, false);
+        View view = LayoutInflater.from(parent.getContext())
+                .inflate(R.layout.adapter_film_studio, parent, false);
 
         ViewHolder holder = new ViewHolder(view);
         // 标记收藏图标，让 bindInfoContainer 跳过它
@@ -251,10 +227,14 @@ public class StudioAdapter extends ListAdapter<Studio, StudioAdapter.ViewHolder>
         Context ctx = holder.itemView.getContext();
         Studio item = getItem(position);
 
-        // config 延迟初始化
+        // config 延迟初始化（原逻辑保持），并同步给三路加载器
         if (config == null) {
             config = StudioConfig.defaultConfig(ctx);
             if (enabled) debugLog.d("config 为 null，延迟初始化默认配置");
+        }
+        if (loaderConfigApplied != config) {
+            coverLoader.setConfig(buildLoaderConfig());
+            loaderConfigApplied = config;
         }
 
         if (item == null) return;
@@ -270,18 +250,22 @@ public class StudioAdapter extends ListAdapter<Studio, StudioAdapter.ViewHolder>
         holder.nameView.setTextColor(config.nameTextColor);
         holder.nameView.setTextSize(TypedValue.COMPLEX_UNIT_SP, config.nameTextSize);
 
-        /* ---- 封面 ---- */
-        loadCover(holder, item, ctx);
+        /* ---- 封面：三路判定 / 空 url / 尺寸 / 异常兜底全在 TripleImageLoader ---- */
+        coverLoader.load(ctx, holder.coverView, item.getLogo(),
+                holder.getBindingAdapterPosition());
 
         /* ---- 信息区（收藏图标 + 动态信息行 统一在这里管理） ---- */
-        holder.infoContainer.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        holder.infoContainer.setGravity(android.view.Gravity.CENTER);
         bindInfoContainer(holder.infoContainer, ctx, item);
 
         /* ---- 点击 ---- */
         holder.card.setOnClickListener(v -> {
             int pos = holder.getBindingAdapterPosition();
             if (pos < 0) return;
-            if (enabled) debugLog.d(getClass().getSimpleName() + "点击了 位置=" + pos + "  数据=" + item.toLogString());
+            if (enabled) {
+                debugLog.d(getClass().getSimpleName() + "点击了 位置=" + pos
+                        + "  数据=" + item.toLogString());
+            }
             // 只记锚点，不持有对象
             pendingName = item.getName();
             pendingUrl = item.getUrl();
@@ -333,7 +317,6 @@ public class StudioAdapter extends ListAdapter<Studio, StudioAdapter.ViewHolder>
 
         // 第三步：复用已有 TextView
         int reuseCount = Math.min(existingTextViews.size(), infoList.size());
-        // 第三步：复用已有 TextView
         for (int i = 0; i < reuseCount; i++) {
             TextView tv = existingTextViews.get(i);
             tv.setText(infoList.get(i));
@@ -368,111 +351,12 @@ public class StudioAdapter extends ListAdapter<Studio, StudioAdapter.ViewHolder>
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.setMarginEnd(dp2px(ctx, 8));
-        lp.gravity = android.view.Gravity.CENTER_VERTICAL; // ← 补这一行
+        lp.gravity = android.view.Gravity.CENTER_VERTICAL;
         tv.setLayoutParams(lp);
         tv.setMaxLines(1);
         tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         container.addView(tv);
         return tv;
-    }
-
-    /* ==================== 封面加载（三路分支） ==================== */
-    private void loadCover(@NonNull ViewHolder holder, Studio item, Context ctx) {
-        String coverUrl = item.getLogo();
-
-        if (TextUtils.isEmpty(coverUrl)) {
-            holder.coverView.setVisibility(View.GONE);
-            if (enabled) {
-                debugLog.w(getClass().getSimpleName() + " 加载封面跳过(url无效) position="
-                        + holder.getBindingAdapterPosition());
-            }
-            return;
-        }
-
-        holder.coverView.setVisibility(View.VISIBLE);
-
-        if (config.coverHeight > 0) {
-            ViewGroup.LayoutParams lp = holder.coverView.getLayoutParams();
-            lp.height = dp2px(ctx, config.coverHeight);
-            holder.coverView.setLayoutParams(lp);
-        }
-
-        /* ===== 1. AES ===== */
-        if (!TextUtils.isEmpty(aesKey) && !TextUtils.isEmpty(aesIv)) {
-
-            if (enabled) debugLog.d(getClass().getSimpleName() + " 封面加载模式: AES");
-            try {
-                LoadOption option = new LoadOption()
-                        .forList()
-                        .placeholder(config.coverPlaceholder)
-                        .error(config.coverError)
-                        .round(config.coverRoundRadius);
-                option.skipMemoryCache(config.skipMemoryCache);
-                option.diskCacheStrategy(config.diskCacheStrategy);
-
-                ImageLoader.with(ctx).loadAesBitmap(
-                        coverUrl, holder.coverView, option,
-                        AesOption.create(aesKey, aesIv));
-            } catch (Exception e) {
-                if (enabled) debugLog.e(getClass().getSimpleName() + " AES加载封面错误", e);
-                holder.coverView.setImageResource(config.coverError);
-            }
-
-            /* ===== 2. Cookie / Header（有其一即可）===== */
-        } else if ((cookies != null && !cookies.isEmpty()) || (headers != null && !headers.isEmpty())) {
-
-            if (enabled) debugLog.d(getClass().getSimpleName() + " 封面加载模式: Cookie/Header");
-
-            try {
-                LoadOption option = new LoadOption()
-                        .forList()
-                        .placeholder(config.coverPlaceholder)
-                        .error(config.coverError)
-                        .round(config.coverRoundRadius);
-                option.skipMemoryCache(config.skipMemoryCache);
-                option.diskCacheStrategy(config.diskCacheStrategy);
-
-                if (cookies != null && !cookies.isEmpty()) {
-                    option.addCookies(cookies);
-                    if (enabled) debugLog.d("  添加 cookies: " + cookies.size() + " 条");
-                }
-
-                if (headers != null && !headers.isEmpty()) {
-                    option.addHeaders(headers);
-                    if (enabled) debugLog.d("  添加 headers: " + headers.size() + " 条");
-                }
-
-                ImageLoader.with(ctx).load(coverUrl, holder.coverView, option);
-            } catch (Exception e) {
-                if (enabled) debugLog.e(getClass().getSimpleName() + " Cookie/Header加载封面错误", e);
-                holder.coverView.setImageResource(config.coverError);
-            }
-
-            /* ===== 3. 普通 ===== */
-        } else {
-
-            if (enabled) debugLog.d(getClass().getSimpleName() + " 封面加载模式: 普通");
-            try {
-                RequestOptions options = new RequestOptions().transform(new CenterCrop());
-                if (config.coverRoundRadius > 0) {
-                    options = options.transform(
-                            new CenterCrop(),
-                            new RoundedCorners(dp2px(ctx, config.coverRoundRadius)));
-                }
-
-                Glide.with(ctx)
-                        .load(coverUrl)
-                        .apply(options)
-                        .placeholder(config.coverPlaceholder)
-                        .error(config.coverError)
-                        .skipMemoryCache(config.skipMemoryCache)
-                        .diskCacheStrategy(config.diskCacheStrategy)
-                        .into(holder.coverView);
-            } catch (Exception e) {
-                if (enabled) debugLog.e(getClass().getSimpleName() + " 普通加载封面错误", e);
-                holder.coverView.setImageResource(config.coverError);
-            }
-        }
     }
 
     /* ==================== 更新收藏图标 ==================== */
@@ -501,7 +385,7 @@ public class StudioAdapter extends ListAdapter<Studio, StudioAdapter.ViewHolder>
         Studio old = list.get(target);
         Studio fresh = new Studio(old.getStudioId(), old.getName(),
                 old.getLogo(), old.getVideoCount(), old.getRating(),
-                old.getRank(),newFavorite, old.getUrl()
+                old.getRank(), newFavorite, old.getUrl()
         );
         list.set(target, fresh);
         updateData(list);
