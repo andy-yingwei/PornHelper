@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace 'com.example.pornhelper'
-    compileSdk 36
+    compileSdk 35
 
     defaultConfig {
         minSdk 24
@@ -45,6 +45,8 @@ dependencies {
     implementation 'org.litepal.guolindev:core:3.2.3'
 
     // recyclerview
+    // 带状态的 RecyclerView（加载中 / 空 / 错误）
+    implementation 'com.github.andy-yingwei:StateRecyclerView:v3.3.3'
     implementation "androidx.recyclerview:recyclerview:1.4.0"   // ListAdapter / DiffUtil，或现有版本
     implementation "androidx.recyclerview:recyclerview-selection:1.2.0"// 选中态控制（触摸/鼠标）按需引入
 
@@ -59,9 +61,9 @@ dependencies {
 
 
     // Glide用于加载图片
+    implementation 'com.github.andy-yingwei:GlideHelper:v4.0.0'// GlideHelper帮助类
     implementation 'com.github.bumptech.glide:glide:4.16.0' // Glide加载图片
     implementation 'jp.wasabeef:glide-transformations:4.3.0'// Glide圆角
-    implementation 'com.github.andy-yingwei:GlideHelper:v4.0.0'// GlideHelper帮助类
     annotationProcessor 'com.github.bumptech.glide:compiler:4.16.0' // Glide 的注解处理器
     implementation "com.github.bumptech.glide:okhttp3-integration:4.16.0" // Glide+OKHttp3
 
@@ -94,7 +96,7 @@ afterEvaluate {
 
                 groupId = 'com.github.andy-yingwei'
                 artifactId = 'PornHelper'
-                version = 'v1.1.15'
+                version = 'v1.1.16'
             }
         }
     }

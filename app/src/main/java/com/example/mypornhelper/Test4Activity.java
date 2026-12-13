@@ -53,10 +53,6 @@ public class Test4Activity extends AppCompatActivity {
                 .setIconSizeDp(32)
                 .setFavoriteIconRes(R.drawable.ic_star1)
                 .setFavoritedIconRes(R.drawable.ic_star2)
-                // ---- 本轮：横屏全屏，纯图标、无文字 ----
-                // ★ 这两个名字是你给的；若 res/drawable 里还没有，
-                //   要么加同名资源，要么换成你工程里已有的图标名。
-                //   传 0（或不注入）→ 全屏能力静默关闭，不会崩、不会冒出文字按钮。
                 .setFullscreenEnterIconRes(R.drawable.ic_rotate)
                 .setFullscreenExitIconRes(R.drawable.ic_portrait_rotate)
                 .setFullscreenAutoHideMs(2000)
