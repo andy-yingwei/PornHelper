@@ -57,8 +57,7 @@ public abstract class AbstractModel extends ViewModel {
      * 无参构造器：所有仓库初始为 null，子类可随后通过 setXxxRepo() 按需注入。
      * 与全参构造器二选一。
      */
-    protected AbstractModel() {
-    }
+    protected AbstractModel() {}
 
     /**
      * 全参构造器：不需要的仓库直接传 null。
@@ -154,35 +153,64 @@ public abstract class AbstractModel extends ViewModel {
 
     /** 演员列表；未注入演员仓库时返回 null */
     public LiveData<Resource<List<ActorLite>>> getActors() {
-        return actorRepo != null ? actorRepo.getActors() : null;
+        return actorRepo != null ? actorRepo.getActorListLive() : null;
     }
 
     /** 演员详情；未注入演员仓库时返回 null */
     public LiveData<Resource<ActorProfile>> getActorDetail() {
-        return actorRepo != null ? actorRepo.getActorDetail() : null;
+        return actorRepo != null ? actorRepo.getActorProfileLive() : null;
     }
 
     /** 演员详情下的视频列表；未注入演员仓库时返回 null */
     public LiveData<List<VideoLite>> getActorVideos() {
-        return actorRepo != null ? actorRepo.getActorVideos() : null;
+        return actorRepo != null ? actorRepo.getActorVideosLive() : null;
     }
 
     /** 收藏演员列表；未注入演员仓库时返回 null */
     public LiveData<Resource<List<FavoriteActor>>> getFavoriteActors() {
-        return actorRepo != null ? actorRepo.getFavoriteActors() : null;
+        return actorRepo != null ? actorRepo.getActorFavoriteLive() : null;
     }
 
-    /** 重置演员仓库；未注入时跳过 */
+    /** 重置演员仓库有关列表；未注入时跳过 */
     public void resetActors() {
         if (actorRepo != null) {
-            actorRepo.resetActor();
+            actorRepo.resetActorList();
         }
     }
+
+    /** 重置演员仓库有关详情；未注入时跳过 */
+    public void resetActorDetail() {
+        if (actorRepo != null) {
+            actorRepo.resetActorDetail();
+        }
+    }
+
+    /** 重置演员仓库有关收藏；未注入时跳过 */
+    public void resetActorFavorite() {
+        if (actorRepo != null) {
+            actorRepo.resetActorFavorite();
+        }
+    }
+
 
     /** 让演员 profile 加载标记失效；未注入时跳过 */
     public void invalidateActorProfile() {
         if (actorRepo != null) {
             actorRepo.invalidateActorProfile();
+        }
+    }
+
+    /** 让演员 isLoadedListMaxPage 加载标记失效；未注入时跳过 */
+    public void invalidateActorListMaxPage() {
+        if (actorRepo != null) {
+            actorRepo.invalidateActorListMaxPage();
+        }
+    }
+
+    /** 让演员 isLoadedVideosMaxPage 加载标记失效；未注入时跳过 */
+    public void invalidateActorVideosMaxPage() {
+        if (actorRepo != null) {
+            actorRepo.invalidateActorVideosMaxPage();
         }
     }
 
@@ -194,9 +222,9 @@ public abstract class AbstractModel extends ViewModel {
     }
 
     /** 抓取演员详情与视频列表；未注入时跳过 */
-    public void loadActorDetail(String url, int pageIndex) {
+    public void loadActorDetail(String url) {
         if (actorRepo != null) {
-            actorRepo.fetchActorDetail(url, pageIndex);
+            actorRepo.fetchActorDetail(url);
         }
     }
 
@@ -226,28 +254,56 @@ public abstract class AbstractModel extends ViewModel {
 
     /** 视频列表；未注入视频仓库时返回 null */
     public LiveData<Resource<List<VideoLite>>> getVideos() {
-        return videoRepo != null ? videoRepo.getVideos() : null;
+        return videoRepo != null ? videoRepo.getVideoListLive() : null;
     }
 
     /** 视频 / 短剧详情；未注入视频仓库时返回 null */
     public LiveData<VideoProfile> getVideoDetail() {
-        return videoRepo != null ? videoRepo.getVideoDetail() : null;
+        return videoRepo != null ? videoRepo.getVideoDetailLive() : null;
     }
 
     /** 短剧每集 m3u8 地址；未注入视频仓库时返回 null */
-    public LiveData<String> getDramaM3u8() {
-        return videoRepo != null ? videoRepo.getDramaM3u8() : null;
+    public LiveData<String> getM3u8() {
+        return videoRepo != null ? videoRepo.getM3u8Live() : null;
     }
 
     /** 收藏视频列表；未注入视频仓库时返回 null */
     public LiveData<Resource<List<FavoriteVideo>>> getFavoriteVideos() {
-        return videoRepo != null ? videoRepo.getFavoriteVideos() : null;
+        return videoRepo != null ? videoRepo.getFavoriteVideosLive() : null;
     }
 
-    /** 重置视频仓库（只重置视频 / 短剧 / 收藏流，不碰短视频流）；未注入时跳过 */
-    public void resetVideos() {
+    /** 重置视频仓库有关列表；未注入时跳过 */
+    public void resetVideoList() {
         if (videoRepo != null) {
-            videoRepo.resetVideos();
+            videoRepo.resetVideoList();
+        }
+    }
+
+    /** 让视频仓库 isLoadedListMaxPage 加载标记失效；未注入时跳过 */
+    public void invalidateVideoListMaxPage() {
+        if (videoRepo != null) {
+            videoRepo.invalidateVideoListMaxPage();
+        }
+    }
+
+    /** 重置视频仓库有关详情；未注入时跳过 */
+    public void resetVideoDetail() {
+        if (videoRepo != null) {
+            videoRepo.resetVideoDetail();
+        }
+    }
+
+    /** 重置视频仓库短剧 m3u8 流；未注入时跳过 */
+    public void resetM3u8() {
+        if (videoRepo != null) {
+            videoRepo.resetM3u8();
+        }
+    }
+
+    /** 重置视频仓库收藏流；未注入时跳过 */
+    public void resetFavoriteVideos() {
+        if (videoRepo != null) {
+            videoRepo.resetFavoriteVideos();
         }
     }
 
@@ -329,18 +385,39 @@ public abstract class AbstractModel extends ViewModel {
 
     /** 分类列表；未注入分类仓库时返回 null */
     public LiveData<Resource<List<Category>>> getCategories() {
-        return categoryRepo != null ? categoryRepo.getCategories() : null;
+        return categoryRepo != null ? categoryRepo.getCategoryListLive() : null;
     }
 
     /** 分类详情视频列表；未注入分类仓库时返回 null */
     public LiveData<List<VideoLite>> getCategoryVideos() {
-        return categoryRepo != null ? categoryRepo.getCategoryVideos() : null;
+        return categoryRepo != null ? categoryRepo.getCategoryVideosLive() : null;
     }
 
-    /** 重置分类仓库；未注入时跳过 */
+    /** 重置分类仓库有关列表；未注入时跳过 */
     public void resetCategories() {
         if (categoryRepo != null) {
-            categoryRepo.resetCategory();
+            categoryRepo.resetCategoryList();
+        }
+    }
+
+    /** 让分类仓库 isLoadedListMaxPage 加载标记失效；未注入时跳过 */
+    public void invalidateCategoryListMaxPage() {
+        if (categoryRepo != null) {
+            categoryRepo.invalidateCategoryListMaxPage();
+        }
+    }
+
+    /** 重置分类仓库有关详情视频；未注入时跳过 */
+    public void resetCategoryDetail() {
+        if (categoryRepo != null) {
+            categoryRepo.resetCategoryDetail();
+        }
+    }
+
+    /** 让分类仓库isLoadedVideosMaxPage 加载标记失效；未注入时跳过 */
+    public void invalidateCategoryVideosMaxPage() {
+        if (categoryRepo != null) {
+            categoryRepo.invalidateCategoryVideosMaxPage();
         }
     }
 
@@ -377,18 +454,40 @@ public abstract class AbstractModel extends ViewModel {
 
     /** 漫画列表；未注入漫画仓库时返回 null */
     public LiveData<Resource<List<ComicLite>>> getComics() {
-        return comicRepo != null ? comicRepo.getComics() : null;
+        return comicRepo != null ? comicRepo.getComicListLive() : null;
     }
 
     /** 漫画详情图片地址列表；未注入漫画仓库时返回 null */
     public LiveData<List<String>> getComicImages() {
-        return comicRepo != null ? comicRepo.getComicImages() : null;
+        return comicRepo != null ? comicRepo.getComicImagesLive() : null;
     }
 
-    /** 重置漫画仓库；未注入时跳过 */
+    /** 重置漫画仓库有关列表；未注入时跳过 */
     public void resetComics() {
         if (comicRepo != null) {
-            comicRepo.resetComic();
+            comicRepo.resetComicList();
+        }
+    }
+
+    /** 让漫画仓库 isLoadedListMaxPage 加载标记失效；未注入时跳过 */
+    public void invalidateComicListMaxPage() {
+        if (comicRepo != null) {
+            comicRepo.invalidateComicListMaxPage();
+        }
+    }
+
+
+    /** 重置漫画仓库有关详情；未注入时跳过 */
+    public void resetComicDetail() {
+        if (comicRepo != null) {
+            comicRepo.resetComicDetail();
+        }
+    }
+
+    /** 让漫画仓库 isLoadedImagesMaxPage 加载标记失效；未注入时跳过 */
+    public void invalidateComicImagesMaxPage() {
+        if (comicRepo != null) {
+            comicRepo.invalidateComicImagesMaxPage();
         }
     }
 
@@ -425,18 +524,39 @@ public abstract class AbstractModel extends ViewModel {
 
     /** 写真列表；未注入写真仓库时返回 null */
     public LiveData<Resource<List<PortraitLite>>> getPortraits() {
-        return portraitRepo != null ? portraitRepo.getPortraits() : null;
+        return portraitRepo != null ? portraitRepo.getPortraitListLive() : null;
     }
 
     /** 写真详情图片地址列表；未注入写真仓库时返回 null */
     public LiveData<List<String>> getPortraitImages() {
-        return portraitRepo != null ? portraitRepo.getPortraitImages() : null;
+        return portraitRepo != null ? portraitRepo.getPortraitImagesLive() : null;
     }
 
-    /** 重置写真仓库；未注入时跳过 */
+    /** 重置写真仓库有关列表；未注入时跳过 */
     public void resetPortraits() {
         if (portraitRepo != null) {
-            portraitRepo.resetPortrait();
+            portraitRepo.resetPortraitList();
+        }
+    }
+
+    /** 让写真仓库 isLoadedListMaxPage 加载标记失效；未注入时跳过 */
+    public void invalidatePortraitListMaxPage() {
+        if (portraitRepo != null) {
+            portraitRepo.invalidatePortraitListMaxPage();
+        }
+    }
+
+    /** 重置写真仓库有关详情；未注入时跳过 */
+    public void resetPortraitDetail() {
+        if (portraitRepo != null) {
+            portraitRepo.resetPortraitDetail();
+        }
+    }
+
+    /** 让写真仓库 isLoadedImagesMaxPage 加载标记失效；未注入时跳过 */
+    public void invalidatePortraitImagesMaxPage() {
+        if (portraitRepo != null) {
+            portraitRepo.invalidatePortraitImagesMaxPage();
         }
     }
 
@@ -448,7 +568,7 @@ public abstract class AbstractModel extends ViewModel {
     }
 
     /** 抓取写真详情图片列表；未注入时跳过 */
-    public void loadPortraitDetail(String url) {
+    public void loadPortraitDetail(String url, int pageIndex) {
         if (portraitRepo != null) {
             portraitRepo.fetchPortraitDetail(url);
         }
@@ -473,18 +593,39 @@ public abstract class AbstractModel extends ViewModel {
 
     /** 片商列表；未注入片商仓库时返回 null */
     public LiveData<Resource<List<Studio>>> getStudios() {
-        return studioRepo != null ? studioRepo.getStudios() : null;
+        return studioRepo != null ? studioRepo.getStudioListLive() : null;
     }
 
     /** 片商详情视频列表；未注入片商仓库时返回 null */
     public LiveData<List<VideoLite>> getStudioVideos() {
-        return studioRepo != null ? studioRepo.getStudioVideos() : null;
+        return studioRepo != null ? studioRepo.getStudioVideosLive() : null;
     }
 
-    /** 重置片商仓库；未注入时跳过 */
+    /** 重置片商仓库有关列表；未注入时跳过 */
     public void resetStudios() {
         if (studioRepo != null) {
-            studioRepo.resetStudio();
+            studioRepo.resetStudioList();
+        }
+    }
+
+    /** 让片商仓库 isLoadedListMaxPage 加载标记失效；未注入时跳过 */
+    public void invalidateStudioListMaxPage() {
+        if (studioRepo != null) {
+            studioRepo.invalidateStudioListMaxPage();
+        }
+    }
+
+    /** 重置片商仓库有关详情视频；未注入时跳过 */
+    public void resetStudioDetail() {
+        if (studioRepo != null) {
+            studioRepo.resetStudioDetail();
+        }
+    }
+
+    /** 让片商仓库 isLoadedVideosMaxPage 加载标记失效；未注入时跳过 */
+    public void invalidateStudioVideosMaxPage() {
+        if (studioRepo != null) {
+            studioRepo.invalidateStudioVideosMaxPage();
         }
     }
 
@@ -521,18 +662,39 @@ public abstract class AbstractModel extends ViewModel {
 
     /** 标签列表；未注入标签仓库时返回 null */
     public LiveData<Resource<List<Tag>>> getTags() {
-        return tagRepo != null ? tagRepo.getTags() : null;
+        return tagRepo != null ? tagRepo.getTagListLive() : null;
     }
 
     /** 标签详情视频列表；未注入标签仓库时返回 null */
     public LiveData<List<VideoLite>> getTagVideos() {
-        return tagRepo != null ? tagRepo.getTagVideos() : null;
+        return tagRepo != null ? tagRepo.getTagVideosLive() : null;
     }
 
-    /** 重置标签仓库；未注入时跳过 */
+    /** 重置标签仓库有关列表；未注入时跳过 */
     public void resetTags() {
         if (tagRepo != null) {
-            tagRepo.resetTag();
+            tagRepo.resetTagList();
+        }
+    }
+
+    /** 让标签仓库 isLoadedListMaxPage 加载标记失效；未注入时跳过 */
+    public void invalidateTagListMaxPage() {
+        if (tagRepo != null) {
+            tagRepo.invalidateTagListMaxPage();
+        }
+    }
+
+    /** 重置标签仓库有关详情视频；未注入时跳过 */
+    public void resetTagDetail() {
+        if (tagRepo != null) {
+            tagRepo.resetTagDetail();
+        }
+    }
+
+    /** 让标签仓库 isLoadedVideosMaxPage 加载标记失效；未注入时跳过 */
+    public void invalidateTagVideosMaxPage() {
+        if (tagRepo != null) {
+            tagRepo.invalidateTagVideosMaxPage();
         }
     }
 

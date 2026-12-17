@@ -36,74 +36,135 @@ public abstract class RepositoryActorBase {
 
     // ===== 各数据流作废锁 =====
     protected final AtomicInteger actorListVersion = new AtomicInteger(0);
-    protected final AtomicInteger actorDetailVersion = new AtomicInteger(0);
     protected final AtomicInteger actorProfileVersion = new AtomicInteger(0);
-    protected final AtomicInteger favoriteActorVersion = new AtomicInteger(0);
+    protected final AtomicInteger actorVideosVersion = new AtomicInteger(0);
+    protected final AtomicInteger actorFavoriteVersion = new AtomicInteger(0);
 
     /**
      * profile 是否已成功加载。
      * profile 是页面级资源，一个明星只需成功拉取一次：
      * 从第 2 页返回第 1 页时不应重复拉取。失败不置 true，允许下次重试。
-     * volatile：入口在主线程读、成功投递在 IO 线程写、resetActor 在主线程写。
+     * volatile：入口在主线程读、成功投递在 IO 线程写、resetActorList 在主线程写。
      */
-    protected volatile boolean actorProfileLoaded = false;
+    protected volatile boolean isLoadedProfile = false;
+
+    /**
+     * list最大页数抓取的标志位，默认false,所以当抓取过最大页后，必须设为true。
+     */
+    protected volatile boolean isLoadedListMaxPage = false;
+
+    /**
+     * Video最大页数抓取的标志位，默认false,所以当抓取过最大页后，必须设为true。
+     */
+    protected volatile boolean isLoadedVideosMaxPage = false;
+
 
     // ===== 各数据流状态 =====
     protected final MutableLiveData<String> actorInfo = new MutableLiveData<>("");
     protected final MutableLiveData<Integer> actorMaxPage = new MutableLiveData<>(1);
     protected final MutableLiveData<String> actorError = new MutableLiveData<>();
-    protected final MutableLiveData<Resource<List<ActorLite>>> actorsLive =
-            new MutableLiveData<>(Resource.success(new ArrayList<>()));
-    protected final MutableLiveData<Resource<ActorProfile>> actorDetailLive =
-            new MutableLiveData<>(Resource.success(new ActorProfile()));
-    /** 明星详情接口里的视频列表：与 ActorProfile 拆开，单独发送（裸数据流，无 loading 态） */
-    protected final MutableLiveData<List<VideoLite>> actorVideos =
-            new MutableLiveData<>(new ArrayList<>());
-    protected final MutableLiveData<Resource<List<FavoriteActor>>> favoriteActorsLive =
-            new MutableLiveData<>();
+    protected final MutableLiveData<Resource<List<ActorLite>>> actorListLive = new MutableLiveData<>(Resource.success(new ArrayList<>()));
+    protected final MutableLiveData<Resource<ActorProfile>> actorProfileLive = new MutableLiveData<>(Resource.success(new ActorProfile()));
+    protected final MutableLiveData<List<VideoLite>> actorVideosLive = new MutableLiveData<>(new ArrayList<>());
+    protected final MutableLiveData<Resource<List<FavoriteActor>>> actorFavoriteLive = new MutableLiveData<>();
 
     public MutableLiveData<String> getActorInfo() { return actorInfo; }
     public MutableLiveData<Integer> getActorMaxPage() { return actorMaxPage; }
     public MutableLiveData<String> getActorError() { return actorError; }
-    public MutableLiveData<Resource<List<ActorLite>>> getActors() { return actorsLive; }
-    public MutableLiveData<Resource<ActorProfile>> getActorDetail() { return actorDetailLive; }
-    public MutableLiveData<List<VideoLite>> getActorVideos() { return actorVideos; }
-    public MutableLiveData<Resource<List<FavoriteActor>>> getFavoriteActors() { return favoriteActorsLive; }
+    public MutableLiveData<Resource<List<ActorLite>>> getActorListLive() { return actorListLive; }
+    public MutableLiveData<Resource<ActorProfile>> getActorProfileLive() { return actorProfileLive; }
+    public MutableLiveData<List<VideoLite>> getActorVideosLive() { return actorVideosLive; }
+    public MutableLiveData<Resource<List<FavoriteActor>>> getActorFavoriteLive() { return actorFavoriteLive; }
 
     /**
-     * 重置本仓库所有数据流与作废锁。必须从主线程调用（页面 onDestroyView / onDestroy 满足）。
-     * 子类若持有额外状态，覆写 {@link #onResetActor()} 做补充清理，不要覆写本方法。
+     * 重置本仓库所有与list有关的数据流与作废锁。必须从主线程调用（页面 onDestroyView / onDestroy 满足）。
+     * 子类若持有额外状态，覆写 {@link #onResetActorActorList()} 做补充清理，不要覆写本方法。
      */
-    public final void resetActor() {
+    public final void resetActorList() {
         actorListVersion.incrementAndGet();
-        actorDetailVersion.incrementAndGet();
-        actorProfileVersion.incrementAndGet();
-        favoriteActorVersion.incrementAndGet();
-        actorProfileLoaded = false;             // 离开页面/换明星：下次进入重新加载 profile
+        isLoadedListMaxPage = false;
 
         actorInfo.setValue("");
         actorMaxPage.setValue(1);
-        actorsLive.setValue(Resource.success(new ArrayList<>()));
-        actorDetailLive.setValue(Resource.success(new ActorProfile()));
-        actorVideos.setValue(new ArrayList<>());
-        favoriteActorsLive.setValue(Resource.success(new ArrayList<>()));
+        actorListLive.setValue(Resource.success(new ArrayList<>()));
 
-        onResetActor();
+        onResetActorActorList();
     }
 
     /**
-     * 子类钩子：在 resetActor 末尾、主线程回调，用于重置子类额外持有的 LiveData/状态。
+     * 子类钩子：在 resetActorList 末尾、主线程回调，用于重置子类额外持有的 LiveData/状态。
      * 默认空实现。
      */
-    protected void onResetActor() {
+    protected void onResetActorActorList() {}
+
+
+    /**
+     * 重置本仓库所有与Detail有关的数据流与作废锁。必须从主线程调用（页面 onDestroyView / onDestroy 满足）。
+     * 子类若持有额外状态，覆写 {@link #onResetActorDetail()} 做补充清理，不要覆写本方法。
+     */
+    public final void resetActorDetail() {
+        actorProfileVersion.incrementAndGet();
+        actorVideosVersion.incrementAndGet();
+        isLoadedProfile = false;
+        isLoadedVideosMaxPage = false;
+
+        actorInfo.setValue("");
+        actorMaxPage.setValue(1);
+        actorProfileLive.setValue(Resource.success(new ActorProfile()));
+        actorVideosLive.setValue(new ArrayList<>());
+
+        onResetActorDetail();
     }
+
+    /**
+     * 子类钩子：在 resetActorDetail 末尾、主线程回调，用于重置子类额外持有的 LiveData/状态。
+     * 默认空实现。
+     */
+    protected void onResetActorDetail() {}
+
+    /**
+     * 重置本仓库所有与favorite有关的数据流与作废锁。必须从主线程调用（页面 onDestroyView / onDestroy 满足）。
+     * 子类若持有额外状态，覆写 {@link #onResetActorFavorite()} 做补充清理，不要覆写本方法。
+     */
+    public final void resetActorFavorite() {
+        actorFavoriteVersion.incrementAndGet();
+
+        actorInfo.setValue("");
+        actorMaxPage.setValue(1);
+        actorFavoriteLive.setValue(Resource.success(new ArrayList<>()));
+
+        onResetActorFavorite();
+    }
+
+    /**
+     * 子类钩子：在 resetActorFavorite 末尾、主线程回调，用于重置子类额外持有的 LiveData/状态。
+     * 默认空实现。
+     */
+    protected void onResetActorFavorite() {}
 
     /**
      * 让 profile 加载标记失效：下次 page==1 时会重新拉取。
      * 用于「下拉刷新」等需要强制重拉资料的场景。
      */
     public void invalidateActorProfile() {
-        actorProfileLoaded = false;
+        isLoadedProfile = false;
+    }
+
+    /**
+     * 让 isLoadedListMaxPage 加载标记失效：下次重新拉取最大页。
+     * 用于「下拉刷新」等需要强制重拉资料的场景。
+     */
+    public void invalidateActorListMaxPage() {
+        isLoadedListMaxPage = false;
+    }
+
+
+    /**
+     * 让 isLoadedVideosMaxPage 加载标记失效：下次重新拉取最大页。
+     * 用于「下拉刷新」等需要强制重拉资料的场景。
+     */
+    public void invalidateActorVideosMaxPage() {
+        isLoadedVideosMaxPage = false;
     }
 
     /* ================= 抓取入口（子类实现具体网络/解析逻辑） ================= */
@@ -113,13 +174,8 @@ public abstract class RepositoryActorBase {
 
     /**
      * 抓取演员详情与视频列表。
-     *
-     * @param url  详情接口地址
-     * @param pageIndex 页码。仅 pageIndex == 1 且 profile 尚未成功加载过时，
-     *             才抓取并发送 actorDetailLive；其余情况只发 actorVideos，
-     *             不碰 actorDetailLive。从第 2 页返回第 1 页也不会重复拉取 profile。
      */
-    public abstract void fetchActorDetail(String url, int pageIndex);
+    public abstract void fetchActorDetail(String url);
 
     /** 抓取收藏演员（本地数据库）。 */
     public abstract void fetchFavoriteActors();

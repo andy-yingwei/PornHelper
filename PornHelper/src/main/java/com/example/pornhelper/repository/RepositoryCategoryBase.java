@@ -38,7 +38,17 @@ public abstract class RepositoryCategoryBase {
 
     // ===== 各数据流作废锁（AtomicInteger：原子自增 + 原子读） =====
     protected final AtomicInteger categoryListVersion = new AtomicInteger(0);
-    protected final AtomicInteger categoryDetailVersion = new AtomicInteger(0);
+    protected final AtomicInteger categoryVideosVersion = new AtomicInteger(0);
+
+    /**
+     * list最大页数抓取的标志位，默认false,所以当抓取过最大页后，必须设为true。
+     */
+    protected volatile boolean isLoadedListMaxPage = false;
+
+    /**
+     * Video最大页数抓取的标志位，默认false,所以当抓取过最大页后，必须设为true。
+     */
+    protected volatile boolean isLoadedVideosMaxPage = false;
 
     // ===== 各数据流状态 =====
     /** 页面提示文案（如「共 N 个分类」「暂时没有分类」），与 RepositoryActorBase.actorInfo 对称 */
@@ -48,42 +58,79 @@ public abstract class RepositoryCategoryBase {
     /** 分类列表 / 详情错误事件（两条流共用） */
     protected final MutableLiveData<String> categoryError = new MutableLiveData<>();
     /** 分类列表：带 loading / error 态 */
-    protected final MutableLiveData<Resource<List<Category>>> categoriesLive =
-            new MutableLiveData<>(Resource.success(new ArrayList<>()));
+    protected final MutableLiveData<Resource<List<Category>>> categoryListLive = new MutableLiveData<>(Resource.success(new ArrayList<>()));
     /**
      * 分类详情里的视频列表：裸数据流（无 loading 态），与分类列表拆开单独发送。
      * 首次进入若需要 loading，子类可在请求前自行 postValue(null) 或配合独立 loading 字段。
      */
-    protected final MutableLiveData<List<VideoLite>> categoryVideos =
-            new MutableLiveData<>(new ArrayList<>());
+    protected final MutableLiveData<List<VideoLite>> categoryVideosLive = new MutableLiveData<>(new ArrayList<>());
 
     public MutableLiveData<String> getCategoryInfo() { return categoryInfo; }
     public MutableLiveData<Integer> getCategoryMaxPage() { return categoryMaxPage; }
     public MutableLiveData<String> getCategoryError() { return categoryError; }
-    public MutableLiveData<Resource<List<Category>>> getCategories() { return categoriesLive; }
-    public MutableLiveData<List<VideoLite>> getCategoryVideos() { return categoryVideos; }
+    public MutableLiveData<Resource<List<Category>>> getCategoryListLive() { return categoryListLive; }
+    public MutableLiveData<List<VideoLite>> getCategoryVideosLive() { return categoryVideosLive; }
 
     /**
-     * 重置本仓库所有数据流与作废锁。必须从主线程调用（页面 onDestroyView / onDestroy 满足）。
-     * 子类若持有额外状态，覆写 {@link #onResetCategory()} 做补充清理，不要覆写本方法。
+     * 重置本仓库有关list数据流与作废锁。必须从主线程调用（页面 onDestroyView / onDestroy 满足）。
+     * 子类若持有额外状态，覆写 {@link #onResetCategoryList()} 做补充清理，不要覆写本方法。
      */
-    public final void resetCategory() {
+    public final void resetCategoryList() {
         categoryListVersion.incrementAndGet();
-        categoryDetailVersion.incrementAndGet();
+        isLoadedListMaxPage = false;
 
         categoryInfo.setValue("");
         categoryMaxPage.setValue(1);
-        categoriesLive.setValue(Resource.success(new ArrayList<>()));
-        categoryVideos.setValue(new ArrayList<>());
+        categoryListLive.setValue(Resource.success(new ArrayList<>()));
 
-        onResetCategory();
+        onResetCategoryList();
     }
 
     /**
-     * 子类钩子：在 resetCategory 末尾、主线程回调，用于重置子类额外持有的 LiveData/状态。
+     * 子类钩子：在 resetCategoryList 末尾、主线程回调，用于重置子类额外持有的 LiveData/状态。
      * 默认空实现。
      */
-    protected void onResetCategory() {
+    protected void onResetCategoryList() {}
+
+
+    /**
+     * 重置本仓库detail数据流与作废锁。必须从主线程调用（页面 onDestroyView / onDestroy 满足）。
+     * 子类若持有额外状态，覆写 {@link #onResetCategoryVideos()} 做补充清理，不要覆写本方法。
+     */
+    public final void resetCategoryDetail() {
+        categoryVideosVersion.incrementAndGet();
+        isLoadedVideosMaxPage = false;
+
+        categoryInfo.setValue("");
+        categoryMaxPage.setValue(1);
+        categoryVideosLive.setValue(new ArrayList<>());
+
+        onResetCategoryVideos();
+    }
+
+    /**
+     * 子类钩子：在 resetCategoryVideos 末尾、主线程回调，用于重置子类额外持有的 LiveData/状态。
+     * 默认空实现。
+     */
+    protected void onResetCategoryVideos() {}
+
+
+
+    /**
+     * 让 isLoadedListMaxPages 加载标记失效：下次会重新拉取。
+     * 用于「下拉刷新」等需要强制重拉资料的场景。
+     */
+    public void invalidateCategoryListMaxPage() {
+        isLoadedListMaxPage = false;
+    }
+
+
+    /**
+     * 让 isLoadedVideosMaxPage 加载标记失效：下次会重新拉取。
+     * 用于「下拉刷新」等需要强制重拉资料的场景。
+     */
+    public void invalidateCategoryVideosMaxPage() {
+        isLoadedVideosMaxPage = false;
     }
 
     /* ================= 抓取入口（子类实现具体网络/解析逻辑） ================= */
