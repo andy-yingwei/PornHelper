@@ -60,16 +60,16 @@ public abstract class RepositoryCategoryBase {
     /** 分类列表：带 loading / error 态 */
     protected final MutableLiveData<Resource<List<Category>>> categoryListLive = new MutableLiveData<>(Resource.success(new ArrayList<>()));
     /**
-     * 分类详情里的视频列表：裸数据流（无 loading 态），与分类列表拆开单独发送。
-     * 首次进入若需要 loading，子类可在请求前自行 postValue(null) 或配合独立 loading 字段。
+     * 分类详情里的视频列表：带 loading / error 态。
+     * 与 categoryListLive 拆开单独发送；首屏 loading 由子类在请求前 postValue(Resource.loading())。
      */
-    protected final MutableLiveData<List<VideoLite>> categoryVideosLive = new MutableLiveData<>(new ArrayList<>());
+    protected final MutableLiveData<Resource<List<VideoLite>>> categoryVideosLive = new MutableLiveData<>(Resource.success(new ArrayList<>()));
 
     public MutableLiveData<String> getCategoryInfo() { return categoryInfo; }
     public MutableLiveData<Integer> getCategoryMaxPage() { return categoryMaxPage; }
     public MutableLiveData<String> getCategoryError() { return categoryError; }
     public MutableLiveData<Resource<List<Category>>> getCategoryListLive() { return categoryListLive; }
-    public MutableLiveData<List<VideoLite>> getCategoryVideosLive() { return categoryVideosLive; }
+    public MutableLiveData<Resource<List<VideoLite>>> getCategoryVideosLive() { return categoryVideosLive; }
 
     /**
      * 重置本仓库有关list数据流与作废锁。必须从主线程调用（页面 onDestroyView / onDestroy 满足）。
@@ -103,7 +103,7 @@ public abstract class RepositoryCategoryBase {
 
         categoryInfo.setValue("");
         categoryMaxPage.setValue(1);
-        categoryVideosLive.setValue(new ArrayList<>());
+        categoryVideosLive.setValue(Resource.success(new ArrayList<>()));
 
         onResetCategoryVideos();
     }
@@ -138,7 +138,7 @@ public abstract class RepositoryCategoryBase {
     /**
      * 抓取分类列表。
      * 子类负责：推进 categoryListVersion、postValue(loading)、请求、解析、
-     * 推进 categoryMaxPage、更新 categoryInfo、向 categoriesLive 投递 success/error。
+     * 推进 categoryMaxPage、更新 categoryInfo、向 categoryListLive 投递 success/error。
      *
      * @param url 分类列表接口地址
      */
@@ -146,7 +146,8 @@ public abstract class RepositoryCategoryBase {
 
     /**
      * 抓取分类详情下的视频列表。
-     * 子类负责：推进 categoryDetailVersion、请求、解析、向 categoryVideos 投递结果。
+     * 子类负责：推进 categoryVideosVersion、postValue(loading)、请求、解析、
+     * 向 categoryVideosLive 投递 success/error。
      * 翻页应保持上一页 success 态（不闪 loading），首屏可视需要自行处理 loading。
      *
      * @param url  分类详情接口地址

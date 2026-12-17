@@ -63,13 +63,13 @@ public abstract class RepositoryTagBase {
      * 标签详情里的视频列表：裸数据流（无 loading 态），与标签列表拆开单独发送。
      * 首次进入若需要 loading，子类可在请求前自行 postValue(null) 或配合独立 loading 字段。
      */
-    protected final MutableLiveData<List<VideoLite>> tagVideosLive = new MutableLiveData<>(new ArrayList<>());
+    protected final MutableLiveData<Resource<List<VideoLite>>> tagVideosLive = new MutableLiveData<>(Resource.success(new ArrayList<>()));
 
     public MutableLiveData<String> getTagInfo() { return tagInfo; }
     public MutableLiveData<Integer> getTagMaxPage() { return tagMaxPage; }
     public MutableLiveData<String> getTagError() { return tagError; }
     public MutableLiveData<Resource<List<Tag>>> getTagListLive() { return tagListLive; }
-    public MutableLiveData<List<VideoLite>> getTagVideosLive() { return tagVideosLive; }
+    public MutableLiveData<Resource<List<VideoLite>>> getTagVideosLive() { return tagVideosLive; }
 
     /**
      * 重置本仓库有关list数据流与作废锁。必须从主线程调用（页面 onDestroyView / onDestroy 满足）。
@@ -102,7 +102,7 @@ public abstract class RepositoryTagBase {
 
         tagInfo.setValue("");
         tagMaxPage.setValue(1);
-        tagVideosLive.setValue(new ArrayList<>());
+        tagVideosLive.setValue(Resource.success(new ArrayList<>()));
 
         onResetTagVideos();
     }

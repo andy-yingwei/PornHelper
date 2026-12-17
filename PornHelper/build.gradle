@@ -96,7 +96,7 @@ afterEvaluate {
 
                 groupId = 'com.github.andy-yingwei'
                 artifactId = 'PornHelper'
-                version = 'v1.1.17'
+                version = 'v1.1.18'
             }
         }
     }

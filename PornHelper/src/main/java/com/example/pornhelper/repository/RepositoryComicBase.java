@@ -63,14 +63,16 @@ public abstract class RepositoryComicBase {
      * 漫画详情图片地址列表：裸数据流（无 loading 态）。
      * 首次进入若需要 loading，子类可在请求前自行 postValue(null) 或配合独立 loading 字段。
      */
-    protected final MutableLiveData<List<String>> comicImagesLive =
-            new MutableLiveData<>(new ArrayList<>());
+    // 字段
+    protected final MutableLiveData<Resource<List<String>>> comicImagesLive = new MutableLiveData<>(Resource.success(new ArrayList<>()));
+
 
     public MutableLiveData<String> getComicInfo() { return comicInfo; }
     public MutableLiveData<Integer> getComicMaxPage() { return comicMaxPage; }
     public MutableLiveData<String> getComicError() { return comicError; }
     public MutableLiveData<Resource<List<ComicLite>>> getComicListLive() { return comicListLive; }
-    public MutableLiveData<List<String>> getComicImagesLive() { return comicImagesLive; }
+    public MutableLiveData<Resource<List<String>>> getComicImagesLive() { return comicImagesLive; }
+
 
     /**
      * 重置本仓库有关list数据流与作废锁。必须从主线程调用（页面 onDestroyView / onDestroy 满足）。
@@ -103,7 +105,7 @@ public abstract class RepositoryComicBase {
 
         comicInfo.setValue("");
         comicMaxPage.setValue(1);
-        comicImagesLive.setValue(new ArrayList<>());
+        comicImagesLive.setValue(Resource.success(new ArrayList<>()));
 
         onResetComicImages();
     }

@@ -1,6 +1,7 @@
 package com.example.pornhelper.repository;
 
 import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 
 import com.example.pornhelper.actor.ActorLite;
@@ -389,7 +390,7 @@ public abstract class AbstractModel extends ViewModel {
     }
 
     /** 分类详情视频列表；未注入分类仓库时返回 null */
-    public LiveData<List<VideoLite>> getCategoryVideos() {
+    public LiveData<Resource<List<VideoLite>>> getCategoryVideos() {
         return categoryRepo != null ? categoryRepo.getCategoryVideosLive() : null;
     }
 
@@ -457,8 +458,9 @@ public abstract class AbstractModel extends ViewModel {
         return comicRepo != null ? comicRepo.getComicListLive() : null;
     }
 
-    /** 漫画详情图片地址列表；未注入漫画仓库时返回 null */
-    public LiveData<List<String>> getComicImages() {
+    /** 漫画详情图片地址列表；未注
+     * 入漫画仓库时返回 null */
+    public LiveData<Resource<List<String>>> getComicImages() {
         return comicRepo != null ? comicRepo.getComicImagesLive() : null;
     }
 
@@ -528,7 +530,7 @@ public abstract class AbstractModel extends ViewModel {
     }
 
     /** 写真详情图片地址列表；未注入写真仓库时返回 null */
-    public LiveData<List<String>> getPortraitImages() {
+    public LiveData<Resource<List<String>>> getPortraitImages() {
         return portraitRepo != null ? portraitRepo.getPortraitImagesLive() : null;
     }
 
@@ -597,7 +599,7 @@ public abstract class AbstractModel extends ViewModel {
     }
 
     /** 片商详情视频列表；未注入片商仓库时返回 null */
-    public LiveData<List<VideoLite>> getStudioVideos() {
+    public LiveData<Resource<List<VideoLite>>> getStudioVideos() {
         return studioRepo != null ? studioRepo.getStudioVideosLive() : null;
     }
 
@@ -666,7 +668,7 @@ public abstract class AbstractModel extends ViewModel {
     }
 
     /** 标签详情视频列表；未注入标签仓库时返回 null */
-    public LiveData<List<VideoLite>> getTagVideos() {
+    public LiveData<Resource<List<VideoLite>>> getTagVideos() {
         return tagRepo != null ? tagRepo.getTagVideosLive() : null;
     }
 

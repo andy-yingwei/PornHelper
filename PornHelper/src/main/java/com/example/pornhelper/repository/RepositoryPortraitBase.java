@@ -63,14 +63,14 @@ public abstract class RepositoryPortraitBase {
      * 写真详情图片地址列表：裸数据流（无 loading 态）。
      * 首次进入若需要 loading，子类可在请求前自行 postValue(null) 或配合独立 loading 字段。
      */
-    protected final MutableLiveData<List<String>> portraitImagesLive =
-            new MutableLiveData<>(new ArrayList<>());
+    protected final MutableLiveData<Resource<List<String>>> portraitImagesLive =
+            new MutableLiveData<>(Resource.success(new ArrayList<>()));
 
     public MutableLiveData<String> getPortraitInfo() { return portraitInfo; }
     public MutableLiveData<Integer> getPortraitMaxPage() { return portraitMaxPage; }
     public MutableLiveData<String> getPortraitError() { return portraitError; }
     public MutableLiveData<Resource<List<PortraitLite>>> getPortraitListLive() { return portraitListLive; }
-    public MutableLiveData<List<String>> getPortraitImagesLive() { return portraitImagesLive; }
+    public MutableLiveData<Resource<List<String>>> getPortraitImagesLive() { return portraitImagesLive; }
 
     /**
      * 重置本仓库有关list数据流与作废锁。必须从主线程调用（页面 onDestroyView / onDestroy 满足）。
@@ -103,7 +103,7 @@ public abstract class RepositoryPortraitBase {
 
         portraitInfo.setValue("");
         portraitMaxPage.setValue(1);
-        portraitImagesLive.setValue(new ArrayList<>());
+        portraitImagesLive.setValue(Resource.success(new ArrayList<>()));
 
         onResetPortraitImages();
     }

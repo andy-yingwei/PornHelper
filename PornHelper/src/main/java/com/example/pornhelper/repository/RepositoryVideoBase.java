@@ -70,7 +70,7 @@ public abstract class RepositoryVideoBase {
     /** 短剧每集 m3u8 地址：裸数据流，null 表示清空 */
     protected final MutableLiveData<String> m3u8Live = new MutableLiveData<>();
     /** 收藏视频列表：带 loading / error 态 */
-    protected final MutableLiveData<Resource<List<FavoriteVideo>>> favoriteVideosLive = new MutableLiveData<>();
+    protected final MutableLiveData<Resource<List<FavoriteVideo>>> favoriteVideosLive = new MutableLiveData<>(Resource.success(new ArrayList<>()));
 
     public MutableLiveData<String> getVideoInfo() { return videoInfo; }
     public MutableLiveData<Integer> getVideoMaxPage() { return videoMaxPage; }
