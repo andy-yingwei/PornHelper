@@ -158,12 +158,12 @@ public abstract class AbstractModel extends ViewModel {
     }
 
     /** 演员详情；未注入演员仓库时返回 null */
-    public LiveData<Resource<ActorProfile>> getActorDetail() {
+    public LiveData<ActorProfile> getActorProfile() {
         return actorRepo != null ? actorRepo.getActorProfileLive() : null;
     }
 
     /** 演员详情下的视频列表；未注入演员仓库时返回 null */
-    public LiveData<List<VideoLite>> getActorVideos() {
+    public MutableLiveData<Resource<List<VideoLite>>> getActorVideos() {
         return actorRepo != null ? actorRepo.getActorVideosLive() : null;
     }
 

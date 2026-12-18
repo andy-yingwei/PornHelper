@@ -64,16 +64,16 @@ public abstract class RepositoryActorBase {
     protected final MutableLiveData<Integer> actorMaxPage = new MutableLiveData<>(1);
     protected final MutableLiveData<String> actorError = new MutableLiveData<>();
     protected final MutableLiveData<Resource<List<ActorLite>>> actorListLive = new MutableLiveData<>(Resource.success(new ArrayList<>()));
-    protected final MutableLiveData<Resource<ActorProfile>> actorProfileLive = new MutableLiveData<>(Resource.success(new ActorProfile()));
-    protected final MutableLiveData<List<VideoLite>> actorVideosLive = new MutableLiveData<>(new ArrayList<>());
+    protected final MutableLiveData<ActorProfile> actorProfileLive = new MutableLiveData<>(new ActorProfile());
+    protected final MutableLiveData<Resource<List<VideoLite>>>actorVideosLive = new MutableLiveData<>(Resource.success(new ArrayList<>()));
     protected final MutableLiveData<Resource<List<FavoriteActor>>> actorFavoriteLive = new MutableLiveData<>();
 
     public MutableLiveData<String> getActorInfo() { return actorInfo; }
     public MutableLiveData<Integer> getActorMaxPage() { return actorMaxPage; }
     public MutableLiveData<String> getActorError() { return actorError; }
     public MutableLiveData<Resource<List<ActorLite>>> getActorListLive() { return actorListLive; }
-    public MutableLiveData<Resource<ActorProfile>> getActorProfileLive() { return actorProfileLive; }
-    public MutableLiveData<List<VideoLite>> getActorVideosLive() { return actorVideosLive; }
+    public MutableLiveData<ActorProfile> getActorProfileLive() { return actorProfileLive; }
+    public MutableLiveData<Resource<List<VideoLite>>> getActorVideosLive() { return actorVideosLive; }
     public MutableLiveData<Resource<List<FavoriteActor>>> getActorFavoriteLive() { return actorFavoriteLive; }
 
     /**
@@ -110,8 +110,8 @@ public abstract class RepositoryActorBase {
 
         actorInfo.setValue("");
         actorMaxPage.setValue(1);
-        actorProfileLive.setValue(Resource.success(new ActorProfile()));
-        actorVideosLive.setValue(new ArrayList<>());
+        actorProfileLive.setValue(new ActorProfile());
+        actorVideosLive.setValue(Resource.success(new ArrayList<>()));
 
         onResetActorDetail();
     }
